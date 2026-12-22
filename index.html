@@ -362,7 +362,7 @@ body.fighting #help{display:none}
  .pic.big{width:128px;height:128px}
  /* 긴 화면도 누를 단추는 늘 보이게: 끝 줄이 아래에 붙는다 */
  #screen .pg.wide>.row:last-child{position:sticky;bottom:-10px;z-index:2;margin:6px -12px -10px;padding:7px 12px 8px;background:linear-gradient(rgba(33,29,20,.86),#211d14 22%)}
- #screen .pg.title>.row:last-child,#screen .pg.say>.row:last-child{position:static;margin:8px 0 0;padding:0;background:none}
+ #screen .pg.title>.row:last-child,#screen .pg.say>.row:last-child{position:relative;bottom:auto;z-index:1;margin:8px 0 0;padding:0;background:none}/* static으로 두면 첫 화면 배경(.tbg, fixed)이 단추를 덮고 손가락도 가로챈다 */
  .pg.say{padding:14px 16px}}
 @media (max-width:560px){.hhead{flex-wrap:wrap}.nextb small{display:none}.nextb b{font-size:18px}.rt b{font-size:15px}}
 /* 몸풀기·첫 도움말(guide.js) */
@@ -382,7 +382,7 @@ body.guiding #bHp,body.guiding #bInfo{visibility:hidden}
 .gdhint.on{opacity:1;transform:translate(-50%,0)}
 /* ---------- 첫 화면과 강 지도 그림(도트 세션) ---------- */
 .pg canvas[data-art]{image-rendering:pixelated;image-rendering:crisp-edges;image-rendering:pixelated;display:block}
-.tbg{position:fixed;left:0;bottom:0;z-index:0}
+.tbg{position:fixed;left:0;bottom:0;z-index:0;pointer-events:none}
 #screen .pg.title.art{width:100%;max-width:none;margin:0;background:none;border:0;box-shadow:none;padding:12px 16px}
 .pg.title.art>*:not(.tbg){position:relative;z-index:1}
 .pg.title.art h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
