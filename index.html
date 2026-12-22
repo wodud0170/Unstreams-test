@@ -612,7 +612,7 @@ const PLAT=(function(){
    - 자리는 둘. 방을 연 쪽이 p0(방장), 들어간 쪽이 p1. 처음 들어온 기기에 묶여서 셋째는 번호를 알아도 못 들어온다.
    - 두 폰의 게임 판(BUILD)이 다르면 계산이 어긋나므로 잇지 않고 알려 준다. */
 const ONLINE=(function(){
-const BUILD='327ab85c69',LS='upstreams-online-v1',FAST=['f','ack','ck'],GRACE=2500;
+const BUILD='47f19130ab',LS='upstreams-online-v1',FAST=['f','ack','ck'],GRACE=2500;
 const now=()=>performance.now(),L=typeof location==='undefined'?null:location;
 const hex=n=>{const a=new Uint8Array(n);try{crypto.getRandomValues(a)}catch(e){for(let i=0;i<n;i++)a[i]=Math.random()*256}return Array.from(a,b=>b.toString(16).padStart(2,'0')).join('')};
 /* 이 기기에 남는 것: tok 이 기기의 표, last 지난번 방 {code,me}, host 내가 여는 방 {code,seat,n}, seats 들어간 방의 자리 열쇠, turn 중계 열쇠 */
@@ -1005,13 +1005,15 @@ const FIGHTSEC=id=>{const r=Math.min(3,Math.floor((id-1)/10)),k=((id-1)%10)/9,[a
 const SECK=.65;   // 왕과 배신전이 스스로 바라는 시간(sec)에 곱함(12-22 전체 체력 낮춤)
 // 2회차: 그때 파티 힘만큼 올리고, 거기에 이만큼 더(성깔 둘은 보스 틀이). 3회차부터는 장비 상한 때문에 체력을 한 번에 15%씩 덜 올림
 const LOOP2={hp:1,dmg:1.25};
+// 보스 체력 전체 배율. 1~40번, 모든 회차. 배신전만 빼고 똑같이 곱함(12-22 22:27 jy "보스 체력 10퍼씩 더 빼자"). 더 빼거나 되돌릴 땐 이 숫자 하나만
+const HPALL=.9;
 // 배신전: 1회차는 거의 지고(jy 12-16) 2회차엔 이길 만하게. [1회차, 2회차부터] 배율(en=광폭화 시간)
 const HANDS=[{hp:.9,dmg:2.65,en:.28},{hp:.85,dmg:.95}];
 /* 그 판에 쓸 {hp,dmg,en}. BAL에 아직 없는 보스는 파티 힘 × 목표 시간으로 저절로 나온다(정의의 bal은 안 씀. sec=바라는 초, solo=동료 없이) */
 function balOf(i,B,loop){const id=B.id||i+1,a=powerAt(id);let b;
  if(BAL[i])b=Object.assign({},BAL[i]);else{const t=B.sec?B.sec*SECK:FIGHTSEC(id);b={hp:a.dps*(B.solo?.27:1)*t/B.hp,dmg:.6*a.ehp/1.15,en:Math.round(t*1.7)}}
  if(loop>1){if(b.hp2)b.hp=b.hp2;const z=powerAt(id+40*(loop-1));b.hp*=z.dps/a.dps*LOOP2.hp*Math.pow(.85,loop-2);b.dmg*=z.ehp/a.ehp*LOOP2.dmg;b.en=Math.round(b.en*1.15)}
- if(B.solo){const q=HANDS[loop>1?1:0];b.hp*=q.hp;b.dmg*=q.dmg;b.en=Math.round(b.en*(q.en||1))}
+ if(B.solo){const q=HANDS[loop>1?1:0];b.hp*=q.hp;b.dmg*=q.dmg;b.en=Math.round(b.en*(q.en||1))}else b.hp*=HPALL;
  return b}
 const SCROLL={n:3,heal:.5,T:10};                                // 회복 스크롤(jy 12-19: 최대 체력 50%를 10초에 나눠, 전투마다 3번)
 // 보스 묶임 저항(임시): 걸릴 때마다 지속 100→50→25%, 세 번째 뒤 15초 면역, 10초 안 걸리면 처음으로
@@ -3043,6 +3045,51 @@ function paint(cv,name,t,a){if(!cv||!cv.getContext)return;if(typeof ART!=='undef
  if(a<1){g.fillStyle='rgba(11,15,13,'+(1-a).toFixed(2)+')';g.fillRect(0,0,w,h)}}
 return {BG,PAL,paint,hasStage,cast(L,who,talk,foes){CAST=L||[];WHO=who;TALK=!!talk;FOES=foes||[]},shows(bg,who){return bg.startsWith('camp')||bg==='throne'||bg==='steward'||bg==='core'?CAST.some(c=>c.who===who):bg==='turn'?FOES.includes(who):false},tools:{rng,bands,hill,water,house,emblem:mark_,boat,fire,sit,camp}}})();
 
+/* ================= 구워 둔 그림 지키기(PIX) — 도트 세션 =================
+   캐릭터·보스·바닥·글자·이펙트는 처음 쓸 때 작은 캔버스에 한 번 그려 두고(굽기) 돌려 쓴다. 한 판에 수천 장이라 두 가지를 지킨다.
+   1) 안 비워지게: 그려 두고 읽기만 하는 그림은 PIX.mk 로 만든다. 그래픽 메모리가 아니라 보통 메모리에 놓이고, 화면에 나오는 것만 그래픽 쪽에 잠깐 올라간다.
+      그냥 만든 캔버스는 한 장마다 그래픽 메모리를 잡는다. 폰이 그 메모리를 모자라 하거나 그래픽 쪽이 다시 켜지면 내용이 통째로 비고, 새로 고칠 때까지 안 돌아온다.
+      매 화면 새로 그리는 것(FX 의 겹장, 불 자국처럼 자주 덧그리는 것)만 PIX.gpu 로 만든다.
+   2) 비면 다시: 표본 두 장을 가끔 들여다본다(3초마다, 다른 앱에서 돌아왔을 때, 폰이 비었다고 알려 줄 때, 화면이 0.6초 넘게 멈췄을 때).
+      비었으면 창고를 하나씩 비운다. 그림은 다음에 쓰일 때 저절로 다시 구워진다. 창고를 가진 파일이 PIX.on(이름, 비우는 함수, 차례)로 적어 둔다(차례가 작을수록 먼저, 9는 무거운 바닥 그림, 0보다 작으면 매 화면 그리는 장. true 를 돌려주면 다음 화면에 한 번 더 부름).
+   판 계산과 전투 난수는 건드리지 않는다. 폰마다 따로 일어나도 두 폰의 판은 같다.
+     PIX.mk(w,h)  PIX.gpu(w,h)  PIX.on(이름,f,차례)  PIX.trim(이름,f) 판이 바뀔 때 버릴 것  PIX.newFight()  PIX.check() 지금 들여다보기  PIX.redo(true) 다 다시 굽기  PIX.log 몇 번 비었나 */
+const PIX=(function(){
+const CPU={willReadFrequently:true},doc=typeof document!=='undefined'?document:null,now=()=>typeof performance!=='undefined'&&performance.now?performance.now():Date.now();
+function gpu(w,h){const c=doc.createElement('canvas');c.width=w;c.height=h;return c}
+function mk(w,h){const c=gpu(w,h);c.getContext('2d',CPU);return c}
+const box=new Map(),trims=new Map(),log={n:0,mem:0,at:0,ms:0};
+const on=(k,f,o)=>{box.set(k,{f,o:o||0})},trim=(k,f)=>{trims.set(k,f)};
+function newFight(){for(const f of trims.values())try{f()}catch(e){}}
+
+/* ---------- 표본: 그래픽 메모리 쪽 한 장(크게), 보통 메모리 쪽 한 장 ---------- */
+let G=null,C=null,eye=null,next=0,last=0,wait=0,off=false,busy=false;
+const alpha=c=>{const x=eye.getContext('2d',CPU);x.clearRect(0,0,1,1);x.drawImage(c,c.width>>1,c.height>>1,1,1,0,0,1,1);const d=x.getImageData(0,0,1,1).data;return d&&d.length>3?d[3]:255};
+const soon=ms=>{const t=now()+ms;if(t<next)next=t};
+function fresh(){const dot=(c,s)=>{const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,s,s);if(c.addEventListener){c.addEventListener('contextlost',()=>soon(300));c.addEventListener('contextrestored',()=>soon(50))}return c};
+ eye=mk(1,1);G=dot(gpu(260,260),260);C=dot(mk(24,24),24)}
+// 'all' 구워 둔 것이 비었음, 'gpu' 매 화면 그리는 장만 비었음(저절로 다시 그려짐), '' 멀쩡함
+function look(){if(alpha(C)<128)return 'all';return alpha(G)<128?'gpu':''}
+
+/* ---------- 다시 굽기: 창고를 한 화면에 하나씩만 비움 ---------- */
+const later=f=>typeof requestAnimationFrame!=='undefined'&&!(doc&&doc.hidden)?requestAnimationFrame(f):setTimeout(f,30);
+function redo(all){if(busy)return;busy=true;log.n++;if(all)log.mem++;log.at=now();const L=[...box.entries()].filter(([k,v])=>all||v.o<0).sort((a,b)=>a[1].o-b[1].o);
+ const step=()=>{const q=L[0];if(q){let more=false;try{more=q[1].f()===true}catch(e){}if(!more)L.shift();later(step);return}
+  busy=false;log.ms=now()-log.at;menu();fresh();wait=Math.min(15000,Math.max(1200,wait*2));next=now()+wait};step()}
+// 메뉴처럼 한 번만 그리고 두는 그림은 다시 그려 줌
+function menu(){try{for(const c of doc.querySelectorAll('canvas'))c._d=0;if(typeof META!=='undefined'&&META.paintPics&&!(typeof FIGHT!=='undefined'&&FIGHT.F))META.paintPics(doc)}catch(e){}}
+function check(){if(off||busy||!doc)return '';let r='';try{if(!G){fresh();if(look()){off=true;return ''}}// 갓 칠한 것도 비어 보이면 들여다볼 수 없는 브라우저
+  r=look()}catch(e){off=true;return ''}
+ next=now()+3000;if(r)redo(r==='all');else wait=0;return r}
+// 화면 캔버스가 스스로 안 돌아오면 크기를 다시 넣어 되살림
+let dead=0;function main(){const g=typeof FIGHT!=='undefined'&&FIGHT.F&&FIGHT.F.g;if(!g||!g.isContextLost)return;if(!g.isContextLost()){dead=0;return}if(++dead===3){dead=0;const c=g.canvas;c.width=c.width;g.imageSmoothingEnabled=false}}
+function tick(){if(!doc||doc.hidden)return;main();if(now()>=next)check()}
+// 싸움 화면이 한 장 그릴 때마다 부름
+function frame(g){const t=now();if(last&&t-last>600)soon(200);last=t;if(g.imageSmoothingEnabled)g.imageSmoothingEnabled=false}
+if(doc&&typeof setInterval!=='undefined'){next=now()+4000;setInterval(tick,500);const w=window,back=()=>{soon(150);setTimeout(()=>soon(0),1800)};
+ doc.addEventListener('visibilitychange',()=>{if(!doc.hidden){last=0;back()}});if(w.addEventListener)for(const k of ['pageshow','focus','online'])w.addEventListener(k,back)}
+return {mk,gpu,on,trim,newFight,check,frame,tick,redo,look:()=>{try{if(!G)fresh();return look()}catch(e){return ''}},get log(){return log},get busy(){return busy}}})();
+
 /* ================= 도트 그림 틀(ART) — 도트 세션 =================
    원본 PNG는 assets/sprites/, 압축한 글자는 이 폴더의 2*.js(tools/art/pack.py가 만듦).
    모든 그림은 게임 1픽셀 = 그림 1픽셀. 늘리지 않고, 돌릴 때도 흐려지지 않게 여기서 새로 찍음.
@@ -3066,7 +3113,7 @@ const ART=(function(){
 const A={};
 const CH=(()=>{let s='';for(let c=35;c<127;c++){const k=String.fromCharCode(c);if(!'\\`<'.includes(k))s+=k}return s})();
 const IX={};for(let i=0;i<CH.length;i++)IX[CH[i]]=i;
-const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
+const mk=PIX.mk;   // 구워 두는 그림은 모두 이것으로(05-pix.js)
 A.mk=mk;
 const K='#17130f';
 /* 색 번호 배열 풀기 */
@@ -3217,6 +3264,10 @@ A.portrait=function(cls,look,o){o=o||{};const B=A.body(cls,look),q=look.gw;let c
   g.fillStyle=look.foe?FOEK:K;g.fillRect(hx-1,y-1,4,4);g.fillStyle='#'+(cls==='knight'?'d5dde2':look.foe?cold(s[2],.45):s[2]);g.fillRect(hx,y,2,2);g.fillStyle='#'+(cls==='knight'?'626d7c':look.foe?cold(s[1],.45):s[1]);g.fillRect(hx+1,y+1,1,1);if(cls==='knight')A.stamp(g,'shield',7,23,false,q);c=n}
  return big(c,o.scale||4)};
 A.src=function(cls,look,s,back){const k=[cls,look.g,look.hv,look.hc,look.skin,look.foe||0,gk(look.ga),gk(look.gw),s,back?1:0].join();return URLS[k]||(URLS[k]=A.portrait(cls,look,{scale:s||4,back}).toDataURL())};
+// 그림이 비었을 때: 몸·무기·정령 → 보스. 다음에 쓰일 때 다시 구워짐
+PIX.on('body',()=>{for(const k in SETS){SETS[k].c={};SETS[k].s={}}},1);PIX.on('weapon',()=>{for(const k in WR){WR[k].r={};WR[k].st=null}for(const k in SPI)delete SPI[k]},2);PIX.on('boss',()=>{for(const k in BRAW)BRAW[k].c={}},3);PIX.on('item',()=>{for(const k in ITC)delete ITC[k];for(const k in URLS)delete URLS[k]},7);
+// 새 판: 앞 보스들과 무대 장식 그림은 버림(색 번호는 남아 있어서 다시 굽기 쉬움)
+PIX.trim('boss',()=>{for(const k in BRAW)BRAW[k].c={}});
 A.bossPortrait=function(k,o){o=o||{};return A.bosses[k]?big(A.bossImg(k,o.pose||'idle0',false,o.sil),o.scale||3):null};
 A.bossSrc=function(k,s,sil){if(!A.bosses[k])return '';const q='b'+k+s+(sil||'');return URLS[q]||(URLS[q]=A.bossPortrait(k,{scale:s||3,sil}).toDataURL())};
 
@@ -3434,8 +3485,11 @@ function build(k){const c=S[k]||DEF,shoreAt=c.shore?()=>BY-10:shoreN,SH=c.shore=
  dk(-OX,-OT,OX,OH,.46);dk(W,-OT,OX,OH,.46);dk(0,H,W,OB,.46);for(let i=0;i<4;i++){dk(-OX,-OT,OX-i*7-6,OH,.06);dk(W+i*7+6,-OT,OX-i*7-6,OH,.06)}
  dk(0,H-1,W,1,.4);dk(0,BY+10,1,H-BY-10,.4);dk(W-1,BY+10,1,H-BY-10,.4);
  if(c.edge==='stones')for(let i=0;i<58;i++){const s=i&1,x=(s?W-3:-5)+Math.floor(h2(i,1,71)*4),y=66+(i>>1)*7;if(h2(i,2,71)<.3)continue;const w=6+(h2(i,3,71)*3|0);P(x+1,y-5,w-2,6,'#17130f');P(x,y-4,w,4,'#17130f');P(x+1,y-4,w-2,4,'#5b564b');P(x+1,y-4,w-3,2,'#857e6e');P(x+2,y-4,w-5,1,'#aaa28e')}
- const fl=A.mk(W,H),f=fl.getContext('2d');if(riv){river(f,c,0,0,W,BY+4)}f.drawImage(cv,-OX,-OT);
- return ST[k]={out:cv,sky:SK,floor:fl,c,riv,ox:OX,oy:OT}}
+ const fl=A.mk(W,H);floorOf(fl,cv,c,riv);
+ // 바닥은 굽는 데 오래 걸려서(폰에서 0.5초쯤) 다 구운 점을 따로 들고 있다가, 그림이 비면 그대로 되돌림
+ let px=null;try{px=[g.getImageData(0,0,OW,OH),SK&&SK.getContext('2d').getImageData(0,0,OW,TH)]}catch(e){}
+ return ST[k]={out:cv,sky:SK,floor:fl,c,riv,ox:OX,oy:OT,px}}
+function floorOf(fl,cv,c,riv){const f=fl.getContext('2d');if(riv)river(f,c,0,0,W,BY+4);f.drawImage(cv,-OX,-OT)}
 const cache={};function rgbS(s){return cache[s]||(cache[s]=rgb(s))}
 const PAL_W=WAT.map(rgb);
 /* 강: 위쪽일수록 어둡고, 흐르는 줄과 반짝임. 어느 화면이나 T만 보고 그림 */
@@ -3451,6 +3505,11 @@ function bakeRiver(w,yb){const y0=-OT,Hh=yb-y0,n=4,span=OW+40,base=A.mk(OW,Hh),b
   L.push({c,y:y0+yy,sp:11*(.45+dp*.8)})}
  return {base,L,span}}
 A.stage=k=>ST[k]||build(k);
+// 바닥 그림은 지금 것과 바로 앞 것만 남김. 비었으면 들고 있던 점으로 제자리에 되돌리고, 없으면 새로 구움
+const drop=k=>{if(ST[k])ST[k].c.rv=null;delete ST[k]};let was=null;
+PIX.trim('stage',()=>{const k=A.stageKey();for(const q in ST)if(q!==k&&q!==was)drop(q);was=k});
+PIX.on('stage',()=>{for(const q in ST){const s=ST[q],P=s.px;if(!P||!P[0]||!P[0].data||P[0].data[(P[0].width*(P[0].height>>1)+(P[0].width>>1))*4+3]<128){drop(q);continue}
+ s.c.rv=null;const back=(c,d)=>{c.width=c.width;c.getContext('2d').putImageData(d,0,0)};back(s.out,P[0]);if(s.sky&&P[1])back(s.sky,P[1]);s.floor.width=s.floor.width;floorOf(s.floor,s.out,s.c,s.riv)}},0);
 A.stageKey=()=>{try{const f=FIGHT.F;return BE.BOSSES[f.cfg.boss].stage||BE.BOSSES[f.cfg.boss].spr}catch(e){return 'shell'}};
 A.stageDraw=function(g,k,T,wide){const s=A.stage(k);if(s.riv)river(g,s.c,T,-OX,W+OX,BY+2);g.drawImage(s.out,-OX,-OT)};
 })();
@@ -3467,6 +3526,7 @@ A.stageDraw=function(g,k,T,wide){const s=A.stage(k);if(s.riv)river(g,s.c,T,-OX,W
 const px=d=>{const n=d.w*d.h,b=A.dec(d.t,n,d.s?new Uint8Array(n):null);if(d.s)for(let i=d.s;i<b.length;i++)if(!b[i])b[i]=b[i-d.s];return b};// s: 0이면 s칸 앞과 같은 색
 A.sceneImg=k=>{if(IM[k])return IM[k];const d=Q.d[k];return IM[k]=A.paint(px(d),d.w,d.h,[null,null,...d.pal.map(c=>'#'+c)],false)};
 A.logo=()=>A.sceneImg('logo');
+PIX.on('scene',()=>{for(const k in IM)delete IM[k];for(const k in MC)delete MC[k];A._tc=A._ac=A._sc=null},8);
 A.MAPW=400;A.MAPH=132;A.mapNodes=r=>Q.nodes[r];
 const hs=(i,s)=>{let h=(Math.imul(i,374761393)+Math.imul(s,668265263))|0;h=Math.imul(h^(h>>>13),1274126177);return((h^(h>>>16))>>>0)/4294967296};
 /* 물 위 반짝임: 그림에서 물빛 칸만 미리 골라 둠 */
@@ -3478,7 +3538,7 @@ A._tw={hs,waterPts,twinkle};
    그림은 tools/art/title2.py title_c(). 뒤에서 앞으로: _sea 구름 바다(가로로 이어짐, 흐름) → 하늘·땅·성(바다 자리는 비어 있음) → _mist 앞 구름(이어짐, 더 빨리 흐름) → _front 절벽과 두 사람(화면 아래에 붙음) */
 let RV=null,WS=null;const wrap=(g,im,x,ox,y,w)=>{x=((x%im.width)+im.width)%im.width;for(let i=-Math.floor((x+ox)%im.width);i<w;i+=im.width)g.drawImage(im,i,y)};
 A.titleDraw=function(g,w,h,t){const im=A.sceneImg('title_c'),ox=Math.max(0,Math.min(im.width-w,Math.round(330-w*.7))),oy=Math.max(0,Math.round((im.height-h)*.22));g.imageSmoothingEnabled=false;
- if(w>im.width||h>im.height){const q=Math.max(w/im.width,h/im.height),c=A._tc=A._tc||A.mk(im.width,im.height);A.titleDraw(c.getContext('2d'),im.width,im.height,t);g.drawImage(c,0,0,im.width,im.height,Math.round((w-im.width*q)/2),Math.round((h-im.height*q)*.22),Math.round(im.width*q),Math.round(im.height*q));return}
+ if(w>im.width||h>im.height){const q=Math.max(w/im.width,h/im.height),c=A._tc=A._tc||PIX.gpu(im.width,im.height);A.titleDraw(c.getContext('2d'),im.width,im.height,t);g.drawImage(c,0,0,im.width,im.height,Math.round((w-im.width*q)/2),Math.round((h-im.height*q)*.22),Math.round(im.width*q),Math.round(im.height*q));return}
  wrap(g,A.sceneImg('title_c_sea'),Math.floor(t*2.2),ox,72-oy,w);g.drawImage(im,ox,oy,w,h,0,0,w,h);
  for(let i=0;i<16;i++){const x=Math.floor(hs(i,1)*300)-ox,y=Math.floor(hs(i,2)*40),b=(t*.6+hs(i,5)*7)%7;if(b<.5&&x>0&&x<w&&y-oy>=0){g.fillStyle='rgba(255,246,220,.8)';g.fillRect(x,y-oy,1,1)}}
  // 에테르나: 빛이 강을 따라 바깥으로 흘러 내려감
@@ -3494,7 +3554,7 @@ A.titleDraw=function(g,w,h,t){const im=A.sceneImg('title_c'),ox=Math.max(0,Math.
 const ARR={down:{cx:250,a:[55,18],w:['3c7a68','6cae90','b4dcb8'],y:152,f:[[308,99,2,12],[290,114,2,13],[264,131,3,19]]},mid:{cx:262,a:[55,10],w:['2c7480','58a8a4','a4dcc8'],y:164,f:[[286,100,3,21],[254,126,5,34],[366,128,2,32]]},
  up:{cx:250,a:[72,0],w:['3288ac','68bccc','b8ecec'],y:190,f:[[268,125,6,43],[338,129,3,39],[238,171,8,17]]},src:{cx:240,a:[145,0],w:['3a9ca0','84d4c8','d4fae8'],y:304,f:[[226,250,29,54],[141,259,4,45],[338,259,5,45],[62,260,3,44],[394,261,3,43],[437,277,3,27]]}};
 A.arrive=function(g,w,h,t,r,k){const c=ARR[r]||ARR.down,n='arr_'+(ARR[r]?r:'down'),im=A.sceneImg(n),sk=A.sceneImg(n+'_sky');g.imageSmoothingEnabled=false;
- if(w>im.width||h>im.height){const q=Math.max(w/im.width,h/im.height),cw=Math.ceil(w/q),ch=Math.ceil(h/q);let o=A._ac;if(!o||o.width!==cw||o.height!==ch)o=A._ac=A.mk(cw,ch);A.arrive(o.getContext('2d'),cw,ch,t,r,k);g.drawImage(o,0,0,cw,ch,0,0,Math.ceil(cw*q),Math.ceil(ch*q));return}
+ if(w>im.width||h>im.height){const q=Math.max(w/im.width,h/im.height),cw=Math.ceil(w/q),ch=Math.ceil(h/q);let o=A._ac;if(!o||o.width!==cw||o.height!==ch)o=A._ac=PIX.gpu(cw,ch);A.arrive(o.getContext('2d'),cw,ch,t,r,k);g.drawImage(o,0,0,cw,ch,0,0,Math.ceil(cw*q),Math.ceil(ch*q));return}
  k=k==null?1:Math.max(0,Math.min(1,k));k=k*k*(3-2*k);const ox=Math.max(0,Math.min(im.width-w,Math.round(c.cx-w/2))),mx=im.height-h,oy=Math.max(0,Math.min(mx,Math.round(Math.min(c.a[0]*1.1,mx)*(1-k)+Math.min(c.a[1],mx)*k))),so=Math.max(0,Math.round(oy*.86));
  g.drawImage(sk,ox,so,w,h,0,0,w,h);
  if(r==='src'&&typeof FX!=='undefined'&&FX.domeK){const a=FX.domeK(t-1)*.8*(FX.flashK?.35+.65*FX.flashK():1);if(a>.02){g.fillStyle='rgba(246,250,255,'+(Math.round(a*10)/10).toFixed(1)+')';g.fillRect(0,0,w,h)}}
@@ -3557,7 +3617,7 @@ const S={river:{oy:.6,w:[['246a80','3c9ca4','a4e4d8'],128,18],f:[[168,59,5,19],[
  bed:{oy:.6,m:[[14,44,20,320,136,112,.12,['#6fe0a0','#2f7a5a']]]},gate:{oy:.6,w:[['b08450','dcb06c','f8dc9c'],98,26,'#fffdf0'],m:[[14,45,112,228,92,44,.06,['#fffbe4','#f8d894']]]},sluice:{oy:.72,w:[['3a9ca0','84d4c8','d4fae8'],134,16],f:[[36,96,60,36],[140,74,60,58],[244,96,60,36]]},tower:{oy:.3},dome:{oy:.45,w:[['b88480','f0b48c','fff0c0'],115,20,'#fffdf0'],f:[[138,80,4,12],[113,94,6,18]]},
  domeopen:{oy:.5,w:[['54a4ac','98d0c4','e4f4dc'],119,24],f:[[167,87,6,11],[137,101,6,15],[201,101,6,15]],m:[[30,46,110,230,140,20,.07,['#ffffff','#fff0c0','#cffff0']]],s:[10,39,50]},sandrise:{oy:.5,m:[[26,47,168.5,172.5,130,52,.7,['#fff4c8','#f0cc80']],[34,48,40,300,168,0,.09,['#b4843c','#ecc468','#7a5428']]]},stars:{oy:0,r:'stars',s:[34,50,110]},starship:{oy:.42,s:[26,51,100]}};
 A.scene=function(name,g,w,h,t){const c=S[name],k='st_'+name;if(!c||!A.scenes||!A.scenes.d[k]||c.r&&!A.sceneCast)return false;const im=A.sceneImg(k);g.imageSmoothingEnabled=false;
- if(w>340||h>170){const q=Math.max(w/340,h/170),cw=Math.ceil(w/q),ch=Math.ceil(h/q);let o=A._sc;if(!o||o.width!==cw||o.height!==ch)o=A._sc=A.mk(cw,ch);A.scene(name,o.getContext('2d'),cw,ch,t);g.drawImage(o,0,0,cw,ch,0,0,Math.ceil(cw*q),Math.ceil(ch*q));return c.r||true}
+ if(w>340||h>170){const q=Math.max(w/340,h/170),cw=Math.ceil(w/q),ch=Math.ceil(h/q);let o=A._sc;if(!o||o.width!==cw||o.height!==ch)o=A._sc=PIX.gpu(cw,ch);A.scene(name,o.getContext('2d'),cw,ch,t);g.drawImage(o,0,0,cw,ch,0,0,Math.ceil(cw*q),Math.ceil(ch*q));return c.r||true}
  const ox=Math.round((340-w)/2),oy=Math.max(0,Math.min(170-h,Math.round(c.r==='camp'?106-h*.66:c.r==='stars'?127-h*.74:(170-h)*c.oy)));g.drawImage(im,ox,oy,w,h,0,0,w,h);
  if(c.s)star(g,t,c.s[0],c.s[1],c.s[2],w,h,ox,oy);if(c.w)twinkle(g,waterPts(k,c.w[0],c.w[1]),t,c.w[2],c.w[3]||'#ffffff',ox,oy,w,h);for(const f of c.f||[])fall(g,t,...f,w,h,ox,oy);for(const m of c.m||[])mote(g,t,...m,w,h,ox,oy);
  if(name==='tower')for(let i=0;i<4;i++){const b=(t*.5+i*1.9)%5.5;if(b<.9){const x=[111,214,60,180][i]-ox,y=[80,32,38,91][i]-oy;P(g,x-1,y-1,3,3,b<.45?'#ffffff':'#fff4c0')}}
@@ -3687,7 +3747,7 @@ function flash(col,a,T,u){if(!F)return;const v=vis(u);tints.push({k:'full',col,a
 function flashK(){try{const k=typeof OPT!=='undefined'?+OPT.get('flash'):1;return k>=0?k:1}catch(e){return 1}}
 function edge(col,a,T,u){if(!F)return;const v=vis(u);tints.push({k:'edge',col,a:a*(v<1?v*v:1),t:0,T:T||.4})}
 const edgeC=new Map();
-function edgeSpr(col,D){D=D||34;const k=col+VW+'x'+VH+D;let c=edgeC.get(k);if(c)return c;if(edgeC.size>12)edgeC.clear();c=document.createElement('canvas');c.width=VW;c.height=VH;const x=c.getContext('2d');x.fillStyle=col;
+function edgeSpr(col,D){D=D||34;const k=col+VW+'x'+VH+D;let c=edgeC.get(k);if(c)return c;if(edgeC.size>12)edgeC.clear();c=PIX.mk(VW,VH);const x=c.getContext('2d');x.fillStyle=col;
  const B=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
  for(let j=0;j<VH;j++)for(let i=0;i<VW;i++){const d=Math.min(i,VW-1-i,j*1.3,(VH-1-j)*1.3);if(d>D){if(i<VW/2&&j*1.3>D&&(VH-1-j)*1.3>D)i=Math.max(i,VW-D-2);continue}const v=1-d/D;if(v*v*16>B[(i&3)+((j&3)<<2)]+.5)x.fillRect(i,j,1,1)}
  edgeC.set(k,c);return c}
@@ -3713,7 +3773,7 @@ function drawAir(){drawAnims('air');drawParts();drawAnims('top')}
 // 동료들 몫을 통째로 옅게: 같은 옅기끼리 한 장에 모아 그린 뒤 한 번에 얹음(사람마다 얹으면 화면 크기 그림을 여러 번 겹쳐 느려짐)
 let lay=null,lg=null;
 function layers(us,fn,al){al=al||(u=>vis(u));for(const a of new Set(us.map(al))){const L=us.filter(u=>al(u)===a);if(a>=.99){for(const u of L)fn(u,g);continue}
- if(!lay||lay.width!==VW||lay.height!==VH){lay=document.createElement('canvas');lay.width=VW;lay.height=VH;lg=lay.getContext('2d');lg.imageSmoothingEnabled=false}
+ if(!lay||lay.width!==VW||lay.height!==VH){lay=PIX.gpu(VW,VH);lg=lay.getContext('2d');lg.imageSmoothingEnabled=false}
  lg.setTransform(1,0,0,1,0,0);lg.globalAlpha=1;lg.globalCompositeOperation='source-over';lg.clearRect(0,0,VW,VH);lg.setTransform(1,0,0,1,ox,oy);
  for(const u of L){fn(u,lg);lg.globalAlpha=1}g.save();g.setTransform(1,0,0,1,0,0);g.globalAlpha=a;g.drawImage(lay,0,0);g.restore()}}
 /* 몸·정령처럼 앞뒤 순서로 서는 것을 하나씩 통째로 옅게. L=[{a 옅기,x,y 자리,draw(그림판),wide}] 에 q.f(제 차례에 얹는 함수)를 채운다.
@@ -3722,18 +3782,20 @@ let tl=null,tg=null;const CW=140,CH=142;
 function put(im,a,sx,sy,w,h,x,y){g.save();g.setTransform(1,0,0,1,0,0);g.globalAlpha=a;g.drawImage(im,sx,sy,w,h,x,y,w,h);g.restore()}
 function ghosts(L){const S=[];for(const q of L){if(q.wide){q.f=()=>layers([q],(o,c)=>q.draw(c),()=>q.a);continue}
   q.X=Math.round(q.x+ox-70);q.Y=Math.round(q.y+oy-112);if(q.a<=0||q.X>=VW||q.Y>=VH||q.X+CW<=0||q.Y+CH<=0){q.f=()=>{};continue}q.n=S.length;S.push(q)}
- if(!S.length)return;const H=Math.ceil(S.length/4)*CH;if(!tl||tl.height<H){tl=document.createElement('canvas');tl.width=CW*4;tl.height=H;tg=tl.getContext('2d');tg.imageSmoothingEnabled=false}
+ if(!S.length)return;const H=Math.ceil(S.length/4)*CH;if(!tl||tl.height<H){tl=PIX.gpu(CW*4,H);tg=tl.getContext('2d');tg.imageSmoothingEnabled=false}
  const c=tl,t=tg;let bad=false;t.setTransform(1,0,0,1,0,0);t.globalAlpha=1;t.globalCompositeOperation='source-over';t.clearRect(0,0,c.width,c.height);
  for(const q of S){const sx=q.n%4*CW,sy=(q.n>>2)*CH;t.save();t.setTransform(1,0,0,1,0,0);t.beginPath();t.rect(sx,sy,CW,CH);t.clip();t.setTransform(1,0,0,1,sx-q.X+ox,sy-q.Y+oy);if(q.draw(t)===false)bad=true;t.restore();q.f=()=>put(c,q.a,sx,sy,CW,CH,q.X,q.Y)}
  if(bad)tl=null}// 그리다 멈춘 것이 있으면 판을 새로 만든다(자르기가 남지 않게)
 // 경기장 바탕 + 바깥(어둡게 뒤집어 이어 붙인 것)을 한 장으로 구워 둠. 바탕 그림(img)이 바뀌면 새로 구움
 const back=new Map(),BMX=180,BMY=140;
 function backdrop(g,img){if(typeof ART!=='undefined'&&ART.stageDraw){ART.stageDraw(g,ART.stageKey(),F?F.T:now);return}
- let c=back.get(img);if(!c){if(back.size>3)back.clear();const W=img.width,H=img.height;c=document.createElement('canvas');c.width=W+BMX*2;c.height=H+BMY*2;const x=c.getContext('2d');x.imageSmoothingEnabled=false;x.translate(BMX,BMY);
+ let c=back.get(img);if(!c){if(back.size>3)back.clear();const W=img.width,H=img.height;c=PIX.mk(W+BMX*2,H+BMY*2);const x=c.getContext('2d');x.imageSmoothingEnabled=false;x.translate(BMX,BMY);
   for(let mx=-1;mx<=1;mx++)for(let my=-1;my<=1;my++){if(!mx&&!my)continue;x.save();x.translate(mx>0?2*W:0,my>0?2*H:0);x.scale(mx?-1:1,my?-1:1);x.drawImage(img,0,0);x.restore()}
   x.fillStyle='rgba(6,8,5,.62)';x.fillRect(-W,-H,W,3*H);x.fillRect(W,-H,W,3*H);x.fillRect(0,-H,W,H);x.fillRect(0,H,W,H);
   x.fillStyle='rgba(0,0,0,.45)';x.fillRect(-3,0,3,H);x.fillRect(W,0,3,H);x.fillRect(0,H,W,3);x.drawImage(img,0,0);back.set(img,c)}
  g.drawImage(c,-BMX,-BMY)}
+// 그림이 비었을 때 비울 것
+PIX.on('layer',()=>{lay=tl=null},-1);PIX.on('edge',()=>{edgeC.clear();back.clear()},5);
 
 return {TAU,SQ,PAL,pal,ramp,MAT,VIS,R,clamp,start,stop,frame,begin,vis,p,sparks,embers,gather,play,run,decal,flash,edge,aura,drawTints,bossHit,white,jolt,drawGround,drawAir,flashK,cover,covered,layers,ghosts,thin,bodyA,backdrop,onStart:[],
  get g(){return g},get now(){return now},get dt(){return dt},get F(){return F},get prim(){return prim},get mat(){return mat},set mat(v){mat=v},get view(){return {w:VW,h:VH,ox,oy}},get count(){return {parts:parts.length,anims:anims.length,decals:decals.length}}}
@@ -3754,12 +3816,17 @@ const fbm=(x,y,s)=>vn(x,y,s)*.6+vn(x*2.1,y*2.1,s+7)*.3+vn(x*4.3,y*4.3,s+13)*.1;
 const rgb=c=>{const n=parseInt(c.slice(1),16);return [n>>16,(n>>8)&255,n&255]};
 const store=new Map();
 // 색 번호(0~5, 음수면 비움)를 돌려주는 함수로 그림 한 장
-function paint(w,h,P,fn){w=Math.max(1,w|0);h=Math.max(1,h|0);const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d'),im=x.createImageData&&x.createImageData(w,h),d=im&&im.data;if(!d)return c;const C=P.map(rgb);
+function paint(w,h,P,fn){w=Math.max(1,w|0);h=Math.max(1,h|0);const c=PIX.mk(w,h);area+=w*h;const x=c.getContext('2d'),im=x.createImageData&&x.createImageData(w,h),d=im&&im.data;if(!d)return c;const C=P.map(rgb);
  for(let j=0;j<h;j++)for(let i=0;i<w;i++){const k=fn(i-(w-1)/2,j-(h-1)/2,i,j);if(k==null||k<0)continue;const q=C[Math.min(5,k|0)],o=(j*w+i)*4;d[o]=q[0];d[o+1]=q[1];d[o+2]=q[2];d[o+3]=255}
  x.putImageData(im,0,0);return c}
 // 장마다 처음 쓸 때 구움(한 번에 몰아 구우면 그 순간 화면이 끊김)
 function lazy(N,fn){const L=new Array(N);for(let f=0;f<N;f++)Object.defineProperty(L,f,{configurable:true,enumerable:true,get(){const v=fn(f);Object.defineProperty(L,f,{value:v,writable:true,configurable:true,enumerable:true});return v}});return L}
-function memo(key,make){let v=store.get(key);if(!v){if(store.size>800){let n=0;for(const k of store.keys()){store.delete(k);if(++n>160)break}}v=make();store.set(key,v)}return v}
+// 창고: 쓸 때마다 차례표를 찍어 두고, 너무 쌓이면 오래 안 쓴 것부터 버림(1500만 화소가 넘으면 1250만까지. 40초 안에 다시 쓰는 것은 1000만을 안 넘고, 판을 열 때 미리 굽는 것이 1400만쯤)
+let area=0,use=0;const MAX=15e6,KEEP=12.5e6;
+const sizeOf=v=>{let p=0;if(Array.isArray(v)){for(let i=0;i<v.length;i++){const d=Object.getOwnPropertyDescriptor(v,i),c=d&&d.value;if(c&&c.width)p+=c.width*c.height}}else if(v&&v.width)p=v.width*v.height;return p};
+function thinOut(){const L=[...store].map(([k,v])=>[k,v._u||0,sizeOf(v)]);area=0;for(const q of L)area+=q[2];if(area<=MAX&&store.size<=1200)return;L.sort((a,b)=>a[1]-b[1]);let n=store.size;for(const q of L){if(area<=KEEP&&n<=900)break;store.delete(q[0]);area-=q[2];n--}}
+function memo(key,make){let v=store.get(key);if(!v){if(area>MAX||store.size>1200)thinOut();v=make();store.set(key,v)}v._u=++use;return v}
+PIX.on('fx',()=>{let n=0;for(const k of store.keys()){store.delete(k);if(++n>=60)return true}area=0},4);
 const pk=p=>Array.isArray(p)?p.join(''):p;
 const ez=t=>1-Math.pow(1-t,3);
 
@@ -3782,7 +3849,7 @@ function spark(r,p,rot){r=Math.round(r);rot=(rot||0)&3;return memo('s'+r+pk(p)+r
    if(f<2&&d<r*(.42-.14*f))return f?1:0;if(d>len||d<len*(t-.2)*1.15||off>w)return -1;return clamp(t*3+d/len*1.6-.4,0,4)}))}
  return L})}
 // 색 번호 판에 먼저 찍고 한 번에 그림으로(점이 많은 그림은 이쪽이 훨씬 빠름)
-function paintBuf(w,h,P,S){const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d'),im=x.createImageData&&x.createImageData(w,h),d=im&&im.data;if(!d)return c;const C=P.map(rgb);for(let k=0,n=w*h;k<n;k++){const v=S[k];if(v<0)continue;const q=C[v],o=k*4;d[o]=q[0];d[o+1]=q[1];d[o+2]=q[2];d[o+3]=255}x.putImageData(im,0,0);return c}
+function paintBuf(w,h,P,S){const c=PIX.mk(w,h);area+=w*h;const x=c.getContext('2d'),im=x.createImageData&&x.createImageData(w,h),d=im&&im.data;if(!d)return c;const C=P.map(rgb);for(let k=0,n=w*h;k<n;k++){const v=S[k];if(v<0)continue;const q=C[v],o=k*4;d[o]=q[0];d[o+1]=q[1];d[o+2]=q[2];d[o+3]=255}x.putImageData(im,0,0);return c}
 // 먼지: 옆으로 밀려나는 뭉게구름
 function dust(r,p){r=step(r);return memo('d'+r+pk(p),()=>{const P=FX.pal(p),N=9,W=r*2+18,H=Math.round(r*2*SQ)+18,B=[];const n=Math.max(6,Math.round(r*.5));for(let i=0;i<n;i++)B.push({a:i/n*TAU+h2(i,1,3)*.5,s:.7+h2(i,2,3)*.6,k:.75+h2(i,3,3)*.35});
  return lazy(N,f=>{const t=(f+.5)/N,e=ez(t),S=new Int8Array(W*H).fill(-1),cut=t>.55?(t-.55)*2:0;
@@ -3824,7 +3891,8 @@ function crack(r,p,seed){r=step(r);seed=(seed||0)%5;return memo('c'+r+pk(p)+seed
 function stain(r,p,seed){r=step(r);return memo('n'+r+pk(p)+(seed||0),()=>{const P=FX.pal(p),W=r*2+3,H=Math.round(r*2*SQ)+3;return [paint(W,H,P,(x,y,i,j)=>{const d=Math.hypot(x,y/SQ)/r,n=fbm(x*.13+3,y*.13+3,(seed||0)+1),v=(1-d)*1.5+(n-.5)*.9;return v>bay(i,j)*1.1?(v>.9?5:4):-1})]})}
 
 /* ---------- 부르기 쉬운 이름 ---------- */
-Object.assign(FX,{bake:{boom,wave,spark,dust,splash,pillar,glow,ball,orb,crack,stain,paint,memo,lazy,paintBuf,bay,vn,fbm,h2},
+Object.assign(FX,{bakeSize(){let a=0;for(const v of store.values())a+=sizeOf(v);return a},
+ bake:{boom,wave,spark,dust,splash,pillar,glow,ball,orb,crack,stain,paint,memo,lazy,paintBuf,bay,vn,fbm,h2},
  boom(x,y,o){o=o||{};const r=o.r||18,p=o.pal||FX.mat;if(!FX.F)return;
   FX.play(glow(Math.min(60,r*1.9),p,1),x,y-(o.z||0),{T:.16,add:true,a:.5,u:o.u,L:'ground',delay:o.delay});
   FX.play(boom(Math.min(r,64),p,o.flat?SQ:o.sq||.88,(FXR()*3)|0),x,y-(o.z==null?r*.25:o.z),{T:o.T||.42,u:o.u,L:o.L||'air',delay:o.delay});
@@ -3857,7 +3925,7 @@ function ell(g,x,y,r,fill,stroke,sq){if(!(r>0))return;sq=sq||SQ;if(r<2.2){if(fil
  if(stroke){g.fillStyle=stroke;let pa=null,pb=0,py=0,last=null;const A=[];rowsEl(x,y,r,sq,(j,a,b)=>A.push(j,a,b));for(let i=0;i<A.length;i+=3){const j=A[i],a=A[i+1],b=A[i+2],p=i?i-3:-1,n=i+3<A.length?i+3:-1;if(p<0||n<0){g.fillRect(a,j,b-a,1);continue}
    const l=Math.min(b,Math.max(a+1,A[p+1],A[n+1])),q=Math.max(a,Math.min(b-1,A[p+2],A[n+2]));if(l>=q){g.fillRect(a,j,b-a,1);continue}g.fillRect(a,j,l-a,1);g.fillRect(q,j,b-q,1)}}}
 // 플레이어 바닥 표시: 채우지 않고 도는 점선 고리만(보스 장판과 헷갈리지 않게). 빨강·주황은 쓰지 않음
-function markSpr(r,col){return memo('m'+r+col,()=>{const L=[];for(let f=0;f<6;f++){const c=document.createElement('canvas');c.width=r*2+3;c.height=Math.round(r*2*SQ)+3;const x=c.getContext('2d');x.fillStyle=col;const n=Math.round(r*4.6),seg=Math.max(10,Math.round(n/14));for(let i=0;i<n;i++){if((i+f*seg/6)%seg>seg*.58)continue;const a=i/n*TAU;x.fillRect(Math.round(r+1+Math.cos(a)*r),Math.round(r*SQ+1+Math.sin(a)*r*SQ),1,1)}L.push(c)}return L})}
+function markSpr(r,col){return memo('m'+r+col,()=>{const L=[];for(let f=0;f<6;f++){const c=PIX.mk(r*2+3,Math.round(r*2*SQ)+3);const x=c.getContext('2d');x.fillStyle=col;const n=Math.round(r*4.6),seg=Math.max(10,Math.round(n/14));for(let i=0;i<n;i++){if((i+f*seg/6)%seg>seg*.58)continue;const a=i/n*TAU;x.fillRect(Math.round(r+1+Math.cos(a)*r),Math.round(r*SQ+1+Math.sin(a)*r*SQ),1,1)}L.push(c)}return L})}
 function mark(g,x,y,r,col,a,sp){r=Math.round(r);if(r<2)return;const L=markSpr(r,col),s=L[((FX.now*(sp||9))|0)%6];if(a!=null&&a<1){const k=g.globalAlpha;g.globalAlpha=k*a;g.drawImage(s,Math.round(x-r-1),Math.round(y-r*SQ-1));g.globalAlpha=k}else g.drawImage(s,Math.round(x-r-1),Math.round(y-r*SQ-1))}
 function spr(g,s,x,y){if(s)g.drawImage(s,Math.round(x-s.width/2),Math.round(y-s.height/2+(s.ay||0)))}
 // 직업 코드가 쌓아 둔 고리: 큰 것은 바닥 충격파 그림(big=1, 바닥 층), 작은 것은 얇은 고리(big=0, 몸 위)
@@ -3893,7 +3961,7 @@ function flames(g,x,y,h,p,seed,t){const L=flame(h,p,seed),s=L[((t*11+seed*2)|0)%
 function pool(r,p,k){r=r<40?Math.round(r/2)*2:Math.round(r/4)*4;k=k==null?.5:k;return memo('O'+r+pk(p)+k,()=>{const P=FX.pal(p);return paint(r*2+1,Math.round(r*2*SQ)+1,P,(x,y,i,j)=>{const d=Math.hypot(x,y/SQ)/r;if(d>1)return -1;const v=(1-d*d)*k*1.5+(d>.86?-.12:0);return v>bay(i,j)?(d<.45?2:3):-1})})}
 // 굵은 빛줄기(길이 L, 두께 w). 6장 반복. 왼쪽 가운데가 시작점. strands=감기는 색들
 function beam(L,w,p,strands){L=Math.round(L);w=Math.round(w);return memo('B'+L+'_'+w+pk(p)+(strands||[]).join(''),()=>{const P=FX.pal(p),H=w*2+9,ex=(strands||[]).map(c=>{const n=parseInt(c.slice(1),16);return [n>>16,(n>>8)&255,n&255]}),q=P.map(c=>{const n=parseInt(c.slice(1),16);return [n>>16,(n>>8)&255,n&255]});
- return FX.bake.lazy(6,f=>{const c=document.createElement('canvas');c.width=L;c.height=H;const x=c.getContext('2d'),im=x.createImageData&&x.createImageData(L,H),d=im&&im.data||[],my=(H-1)/2,ph=f/6*TAU;
+ return FX.bake.lazy(6,f=>{const c=PIX.mk(L,H);const x=c.getContext('2d'),im=x.createImageData&&x.createImageData(L,H),d=im&&im.data||[],my=(H-1)/2,ph=f/6*TAU;
   for(let i=0;i<L;i++){const head=Math.min(1,i/(w*1.2+2)),tail=i>L-10?(L-i)/10:1,wob=1+.07*Math.sin(i*.16-ph)+.05*Math.sin(i*.41-ph*2),W=w*Math.sqrt(head)*wob*(tail<1?Math.sqrt(tail):1),core=W*(ex.length?.42:.5);
    for(let j=0;j<H;j++){const v=j-my,a=Math.abs(v);let k=null;if(a<=core)k=q[a<core*.62?0:1];else if(a<=W)k=q[a<W*.8?2:3];else if(a<=W+2.4&&bay(i+f*2,j)<.42-(a-W)*.13)k=q[3];
     if(k&&ex.length&&a>core*.5)for(let n=0;n<ex.length;n++){const sv=Math.sin(i*.115-ph+n*TAU/ex.length)*(W-1),cz=Math.cos(i*.115-ph+n*TAU/ex.length);if(Math.abs(v-sv)<(cz>0?1.7:.8)&&(cz>-.2||a>core))k=ex[n]}
@@ -3928,7 +3996,7 @@ let cache=new Map();
 {const re=()=>{cache=new Map()};if(typeof FXFONT!=='undefined')FXFONT.ready.then(re);if(typeof document!=='undefined'&&document.fonts&&document.fonts.load)try{document.fonts.load('8px "Do Hyeon"','가').then(re).catch(()=>{})}catch(e){}}
 // 테두리 두른 글자 그림
 function glyph(s,col,k){s=String(s);const key=k+col+s;let c=cache.get(key);if(c)return c;if(cache.size>260)cache=new Map();
- c=document.createElement('canvas');let x=c.getContext('2d');x.font=FONT[k];const w=Math.max(4,Math.ceil(((x.measureText(s)||{}).width)||s.length*7)),h=FH[k];
+ c=PIX.mk(1,1);let x=c.getContext('2d');x.font=FONT[k];const w=Math.max(4,Math.ceil(((x.measureText(s)||{}).width)||s.length*7)),h=FH[k];
  c.width=w+4;c.height=h+4;x=c.getContext('2d');x.font=FONT[k];x.textAlign='left';x.textBaseline='alphabetic';x.fillStyle='#fff';x.fillText(s,2,h);
  let im=null;try{im=x.getImageData(0,0,c.width,c.height)}catch(e){}
  if(im&&im.data&&im.data.length>=c.width*c.height*4){const W=c.width,H=c.height,d=im.data,on=new Uint8Array(W*H);for(let i=0;i<W*H;i++)on[i]=d[i*4+3]>120?1:0;const q=[1,3,5].map(i=>parseInt(col.slice(i,i+2),16)),hi=q.map(v=>Math.min(255,v+(255-v)*.55|0));
@@ -3944,8 +4012,8 @@ const D7={
 5:'11111110001111000011000111101101110',6:'01110110001100011110110111101101110',7:'11111000110011000110011000110001100',8:'01110110111101101110110111101101110',9:'01110110111101101111000110001101110','+':'00000001000010011111001000010000000','-':'00000000000000011111000000000000000'};
 const D5={0:'111101101101111',1:'010110010010111',2:'111001111100111',3:'111001111001111',4:'101101111001001',5:'111100111001111',6:'111100111101111',7:'111001001001001',8:'111101111101111',9:'111101111001111','+':'000010111010000','-':'000000111000000'};
 const shade=(c,k)=>{const q=[1,3,5].map(i=>parseInt(c.slice(i,i+2),16));return '#'+q.map(v=>clamp(Math.round(k>0?v+(255-v)*k:v*(1+k)),0,255).toString(16).padStart(2,'0')).join('')};
-const dcache=new Map();
-function digit(ch,col,big){const key=(big?'B':'s')+col+ch;let c=dcache.get(key);if(c)return c;const F=big?D7:D5,q=F[ch];if(!q)return null;if(dcache.size>400)dcache.clear();const w=big?5:3,h=big?7:5;c=document.createElement('canvas');c.width=w+2;c.height=h+3;const x=c.getContext('2d');
+const dcache=new Map();PIX.on('text',()=>{cache=new Map();dcache.clear()},0);
+function digit(ch,col,big){const key=(big?'B':'s')+col+ch;let c=dcache.get(key);if(c)return c;const F=big?D7:D5,q=F[ch];if(!q)return null;if(dcache.size>400)dcache.clear();const w=big?5:3,h=big?7:5;c=PIX.mk(w+2,h+3);const x=c.getContext('2d');
  x.fillStyle='#120e0a';for(let i=0;i<w*h;i++)if(q[i]==='1')x.fillRect(i%w,(i/w)|0,3,3+(big?1:0));
  const hi=shade(col,.6),lo=shade(col,-.18);for(let i=0;i<w*h;i++)if(q[i]==='1'){const r=(i/w)|0;x.fillStyle=big?(r<2?hi:r<5?col:lo):col;x.fillRect(i%w+1,r+1,1,1)}
  dcache.set(key,c);return c}
@@ -4014,7 +4082,7 @@ const {SQ,TAU,clamp}=FX,WW=340,WH=250,BY0=50;
 const C={dark:'rgba(196,30,24,.30)',darkL:'rgba(255,84,60,.34)',hot:'rgba(255,66,40,.42)',hotL:'rgba(255,150,110,.55)',rim:'#ff4b3a',rimHi:'#ffd8c8',top:'rgba(255,96,72,.42)'};
 // 8x8 무늬 조각
 let pats={},pg=null;
-function pattern(g,k){if(pg!==g){pg=g;pats={}}if(pats[k]!==undefined)return pats[k];const c=document.createElement('canvas');c.width=c.height=8;const x=c.getContext('2d');
+function pattern(g,k){if(pg!==g){pg=g;pats={}}if(pats[k]!==undefined)return pats[k];const c=PIX.mk(8,8);const x=c.getContext('2d');
  const base={dark:C.dark,hot:C.hot,slow:'rgba(196,30,24,.20)',top:null}[k],line={dark:C.darkL,hot:C.hotL,top:C.top}[k];
  for(let j=0;j<8;j++)for(let i=0;i<8;i++){const on=line&&((i+j)&7)<2;const dot=k==='slow'&&((i&3)===1&&(j&3)===(i&4?3:1));const f=on?line:dot?'rgba(255,120,96,.55)':base;if(f){x.fillStyle=f;x.fillRect(i,j,1,1)}}
  let p=null;try{p=g.createPattern(c,'repeat')}catch(e){}return pats[k]=p||{dark:C.dark,hot:C.hot,slow:'rgba(196,30,24,.22)',top:'rgba(255,96,72,.14)'}[k]}
@@ -4078,8 +4146,8 @@ function impact(h){const m=h.pal||FX.mat,big=!!(h.big||h.ult);
  else if(h.sh==='fn'&&h.test){let n=0;for(let j=0;j<6;j++)for(let i=0;i<9;i++){const x=18+i*38+FX.R(-9,9),y=BY0+16+j*33+FX.R(-7,7);if(n<20&&(i+j)%2===0&&h.test(x,y,0)){n++;FX.run(0,()=>thud(m,x,y,15,{lite:true}),FXR()*.1)}}}
  if(big){FX.flash('#fff4e0',.22,.1);FX.edge(FX.pal(m)[3],.6,.4)}}
 // 보스 탄: 빨간 몸 + 밝은 심(심 색만 공격마다 다름). 크기 r
-const bC=new Map();
-function shot(g,b,ET){const r=Math.max(2,b.r|0),pu=((ET*14)|0)%2,key=r+b.col+pu;let c=bC.get(key);if(!c){if(bC.size>60)bC.clear();const R=r+2;c=document.createElement('canvas');c.width=c.height=R*2+1;const x=c.getContext('2d');for(let j=-R;j<=R;j++)for(let i=-R;i<=R;i++){const d=Math.hypot(i,j);const f=d<=r-.9?(d<=r-1.8+pu*.5?'#ffffff':b.col):d<=r+.35?'#ff4b3a':d<=r+1.35?'#4a0c10':null;if(f){x.fillStyle=f;x.fillRect(i+R,j+R,1,1)}}bC.set(key,c)}
+const bC=new Map();PIX.on('hazard',()=>{pg=null;bC.clear()},0);
+function shot(g,b,ET){const r=Math.max(2,b.r|0),pu=((ET*14)|0)%2,key=r+b.col+pu;let c=bC.get(key);if(!c){if(bC.size>60)bC.clear();const R=r+2;c=PIX.mk(R*2+1,R*2+1);const x=c.getContext('2d');for(let j=-R;j<=R;j++)for(let i=-R;i<=R;i++){const d=Math.hypot(i,j);const f=d<=r-.9?(d<=r-1.8+pu*.5?'#ffffff':b.col):d<=r+.35?'#ff4b3a':d<=r+1.35?'#4a0c10':null;if(f){x.fillStyle=f;x.fillRect(i+R,j+R,1,1)}}bC.set(key,c)}
  const l=Math.hypot(b.vx,b.vy)||1;g.fillStyle='rgba(255,90,64,.5)';for(let k=1;k<4;k++)g.fillRect(Math.round(b.x-b.vx/l*(r+k*3))-1,Math.round(b.y-b.vy/l*(r+k*3))-1,k<2?3:2,k<2?3:2);g.drawImage(c,Math.round(b.x)-r-2,Math.round(b.y)-r-2)}
 Object.assign(FX,{haz:{base,top,rows,fill,rim:rimOf,chev,band,C,pattern},safe,impact,thud,shot});
 })(FX);
@@ -4095,10 +4163,10 @@ const {R,clamp}=FX,LEN=1.6,BY=50;
 const SKY={vanguard:.9,compass:.8,watcher:.9,steward:.7},ROOM=.46;
 const bump=t=>t<=0||t>=LEN?0:t<.4?.5-.5*Math.cos(t/.4*Math.PI):Math.pow(.5+.5*Math.cos((t-.4)/(LEN-.4)*Math.PI),1.4);
 let next=0,on=-1,masks=new Map();
-FX.onStart.push(()=>{next=R(14,26);on=-1});
+FX.onStart.push(()=>{next=R(14,26);on=-1});PIX.on('sky',()=>masks.clear(),9);
 function mask(k){let m=masks.get(k);if(m!==undefined)return m;m=null;try{const s=ART.stage(k);if(s.sky&&SKY[k]){m={c:s.sky,ox:s.ox,oy:s.oy};if(masks.size>4)masks.clear();masks.set(k,m);return m}// 하늘에 성이 떠 있는 무대는 성·기둥을 뺀 하늘판이 따로 있음
   const W=s.out.width,H=s.oy+BY-1,d=s.out.getContext('2d').getImageData(0,0,W,H).data;
-  const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d'),im=x.createImageData(W,H),o=im.data,sky=!!SKY[k],inn=k==='steward',scr=(s.c&&s.c.deco||[]).filter(q=>q[0]==='g_screen').map(q=>[q[1]+s.ox-23,q[1]+s.ox+23,q[2]+s.oy-46]);   // 화면(모니터)과 보라 커튼은 하늘이 아님
+  const c=PIX.mk(W,H);const x=c.getContext('2d'),im=x.createImageData(W,H),o=im.data,sky=!!SKY[k],inn=k==='steward',scr=(s.c&&s.c.deco||[]).filter(q=>q[0]==='g_screen').map(q=>[q[1]+s.ox-23,q[1]+s.ox+23,q[2]+s.oy-46]);   // 화면(모니터)과 보라 커튼은 하늘이 아님
   for(let j=0;j<H;j++)for(let i=0;i<W;i++){const p=(j*W+i)*4,r=d[p],g=d[p+1],b=d[p+2],l=.3*r+.6*g+.1*b;let a=0;
    if(sky){if(b>r+9&&b>=g&&l<88&&!(inn&&r>g+3)&&!scr.some(q=>i>=q[0]&&i<=q[1]&&j>=q[2]))a=255}
    else{const u=1-(j-(s.oy-14))/(BY+10);a=u>0&&l<235?Math.min(1,u)*255*(FX.bake.bay(i,j)<u*1.1?1:.35):0}// 천장 쪽에서 새는 빛: 아래로 갈수록 옅게
@@ -4176,8 +4244,8 @@ function watch(){if(typeof BE==='undefined'||!FX.F||typeof BD==='undefined')retu
  if(S.groggy>0&&!(gr>0)){const x=BD.x,y=BD.y;FX.wave(x,y,52,{pal:'gold',T:.4,th:.1});FX.dust(x,y+3,{r:24,pal:'earth',L:'air'});FX.sparks(x,y,10,{pal:'gold',sp:90,up:110,z:BD.hh*1.6})}gr=S.groggy;
  if(S.phase>ph){ph=S.phase;FX.run(0,()=>{const x=BD.x,y=BD.y,c=y-(BD.hy||12);FX.boom(x,c,{r:34,z:0,pal:FX.mat,n:24});FX.wave(x,y,100,{pal:FX.mat,T:.6,th:.07});FX.wave(x,y,60,{pal:'red',T:.45,th:.09,delay:.08});FX.crack(x,y,40,{T:5});FX.edge('#c02a24',.7,.7);focus(x,c,{T:.4,col:'#ffd8c8'})},.3)}}
 // 큰 폭발에 묻힌 보스를 비쳐 보이게: 몸을 반쯤 + 어두운 윤곽 한 줄(덮인 만큼만)
-const outl=new Map();
-function outline(q){const k=q.k+q.pose+(q.left?'l':'');let c=outl.get(k);if(c)return c;if(outl.size>60)outl.clear();const s=ART.bossImg(q.k,q.pose,q.left,'#140c10');c=document.createElement('canvas');c.width=s.width+2;c.height=s.height+2;const x=c.getContext('2d');for(const [a,b] of [[0,1],[2,1],[1,0],[1,2]])x.drawImage(s,a,b);x.globalCompositeOperation='destination-out';x.drawImage(s,1,1);x.globalCompositeOperation='source-over';outl.set(k,c);return c}
+const outl=new Map();PIX.on('outline',()=>outl.clear(),3);PIX.trim('outline',()=>outl.clear());
+function outline(q){const k=q.k+q.pose+(q.left?'l':'');let c=outl.get(k);if(c)return c;if(outl.size>60)outl.clear();const s=ART.bossImg(q.k,q.pose,q.left,'#140c10');c=PIX.mk(s.width+2,s.height+2);const x=c.getContext('2d');for(const [a,b] of [[0,1],[2,1],[1,0],[1,2]])x.drawImage(s,a,b);x.globalCompositeOperation='destination-out';x.drawImage(s,1,1);x.globalCompositeOperation='source-over';outl.set(k,c);return c}
 function bossOver(g){if(typeof BD==='undefined'||!FX.bossShape)return;const k=FX.covered(BD,Math.max(12,BD.hh||12),Math.max(12,BD.hw||12));if(k<.04)return;const q=FX.bossShape();if(!q)return;const x=q.x-(q.left?q.w-1-q.ax:q.ax),y=q.y-q.ay;
  g.globalAlpha=.5*k;g.drawImage(ART.bossImg(q.k,q.pose,q.left),x,y);g.globalAlpha=.85*k;g.drawImage(outline(q),x-1,y-1);g.globalAlpha=1}
 // 배신전: 앞에 선 사람의 재질로
@@ -4190,7 +4258,7 @@ Object.assign(FX,{judge,bossOver,banner,holdBanner(b,v){held=[b,v]},drawBanner,b
    BE.mobs() 가 돌려주는 목록만 보고 스스로 그림: 나타남·맞음·죽음. 전투 쪽에서 부를 것 없음(파티 그림 60-party 와 같은 방식).
    m: {x,y,hp,max,r,hw,hh,hy,dead, z?, pal?(조각 색), spr?(죽을 때 부서질 그림)}. 안 죽고 치워진 것(mobClear)은 먼지만. */
 (function(FX){
-const {R,TAU,SQ}=FX;let seen=new Map(),shC=new Map();FX.onStart.push(()=>{seen=new Map()});
+const {R,TAU,SQ}=FX;let seen=new Map(),shC=new Map();FX.onStart.push(()=>{seen=new Map()});PIX.on('bits',()=>{shC=new Map()},3);
 const list=()=>{try{return typeof BE!=='undefined'&&BE.mobs?BE.mobs()||[]:[]}catch(e){return []}};
 const palOf=m=>m.pal||FX.mat||'earth';
 // 그림을 조각으로: 3x3 칸마다 색 하나. 한 그림에 한 번만 계산
@@ -4424,7 +4492,7 @@ const GOLDP=['#ffffff','#fff6d0','#ffdf8a','#ffb347','#b86a1e','#5a3010'];
 const lump=f=>memo('loot'+f,()=>{const a=f<4?f*TAU/16:0,c=Math.cos(a),s=Math.sin(a);return [paint(27,25,GRAY,(X0,Y0)=>{const X=X0/1.3,Y=Y0/1.3,x=X*c+Y*s,y=-X*s+Y*c,knot=Math.hypot(x*1.1,(y+7)*1.3);if(y<-4.5&&(knot<2.2||(Math.abs(Math.abs(x)-3.4+(y+7)*.5)<1.1&&y>-9.5&&y<-5)))return knot<1?1:3;const d=Math.hypot(x/8.6,(y-1.2)/6.6);if(d>1)return -1;if(d>.86)return 5;const fold=Math.sin(x*1.1+Math.abs(y)*.25)*.5;const l=-x*.05-y*.11+fold*.35;return l>.55?1:l>.05?2:l>-.45?3:4})]});
 function img(it,h1,h2){try{if(typeof ART!=='undefined'&&ART.itemImg)return ART.itemImg({slot:it.slot,cls:it.cls,sub:it.sub,rar:it.rar,hue:h1,hue2:h2})}catch(e){}return null}
 // 하얗게 칠한 같은 모양
-const white=new Map();function whiteOf(c){let w=white.get(c);if(w)return w;w=document.createElement('canvas');w.width=c.width;w.height=c.height;const x=w.getContext('2d');x.drawImage(c,0,0);x.globalCompositeOperation='source-in';x.fillStyle='#fff';x.fillRect(0,0,w.width,w.height);if(white.size>12)white.clear();white.set(c,w);return w}
+const white=new Map();PIX.on('white',()=>white.clear(),7);function whiteOf(c){let w=white.get(c);if(w)return w;w=PIX.mk(c.width,c.height);const x=w.getContext('2d');x.drawImage(c,0,0);x.globalCompositeOperation='source-in';x.fillStyle='#fff';x.fillRect(0,0,w.width,w.height);if(white.size>12)white.clear();white.set(c,w);return w}
 function P(S,x,y,vx,vy,o){if(S.ps.length<260)S.ps.push(Object.assign({x,y,vx,vy,g:0,t:0,T:.6,p:GRAY,s:1,dr:0},o))}
 function burst(S,x,y,n,sp,p,o){for(let i=0;i<n;i++){const a=R(0,TAU),v=R(sp*.3,sp);P(S,x,y,Math.cos(a)*v,Math.sin(a)*v*.8-(o&&o.up||0),Object.assign({p,T:R(.35,.9),s:FXR()<.4?2:1,g:120,dr:1.2},o))}}
 function ring(S,x,y,r,p,T,th,d){S.rs.push({x,y,r,p,T:T||.5,th:th||.1,t:-(d||0)})}
@@ -4630,7 +4698,7 @@ const D=BD;
 const P=()=>LEAD();
 
 /* ---------- 도트 그림 ---------- */
-function cnv(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c}
+const cnv=PIX.mk;
 function paint(w,h,fn){const c=cnv(w,h),x=c.getContext('2d');const px=(i,j,col)=>{if(!col)return;x.fillStyle=col;x.fillRect(i|0,j|0,1,1)};fn(px,x);
  const d=x.getImageData(0,0,w,h),a=d.data,o=new Uint8Array(w*h);for(let j=0;j<h;j++)for(let i=0;i<w;i++)if(a[(j*w+i)*4+3]>0)o[j*w+i]=1;
  x.fillStyle='#17130f';for(let j=0;j<h;j++)for(let i=0;i<w;i++){if(o[j*w+i])continue;if((i>0&&o[j*w+i-1])||(i<w-1&&o[j*w+i+1])||(j>0&&o[(j-1)*w+i])||(j<h-1&&o[(j+1)*w+i]))x.fillRect(i,j,1,1)}return c}
@@ -4647,7 +4715,7 @@ const AS0=spr(AROWS,APAL),AS1=spr(AROWS2,APAL),ASPR=[[AS0,AS1],[flip(AS0),flip(A
 
 /* 보스 그림은 ART.bosses(src/art/3*-boss-*.js)에 있음. 아직 그림이 없는 새 보스는 여기 SPRITES[spr]=()=>paint(w,h,fn)로 임시 그림을 넣으면 그걸 1.5배로 보여줌 */
 const SPRITES={};
-const SPR={},SPRW={};
+const SPR={},SPRW={};PIX.on('tmpboss',()=>{for(const k in SPR)delete SPR[k]},3);
 function sprOf(k){if(!SPR[k]){SPR[k]=(SPRITES[k]||(()=>paint(26,30,px=>{blob(px,13,17,11,11,['#8a8070','#5f584c','#3a352f']);for(const x of [9,16])for(let j=0;j<3;j++)px(x,14+j,'#ffe58a')})))();SPRW[k]=solid(SPR[k],'#fff')}return bossWhite()?SPRW[k]:SPR[k]}
 /* ---------- 소리 ---------- */
 // snd('이름'). t(주파수,길이,파형,크기,끝주파수,늦춤) n(길이,크기). 새 소리는 이 표에만 더하면 됨
@@ -9629,7 +9697,7 @@ function pline(g,x0,y0,x1,y1){const n=Math.max(1,Math.ceil(Math.max(Math.abs(x1-
 function drawZeroScreen(){const z=zero,p=zeroCol();if(p>0)zeroPalette(p);
  if(z.ph==='break'&&z.cr){const t=z.t,grow=clamp(t/.1,0,1),a=t<.55?1:clamp(1-(t-.55)/.5,0,1);if(a>0){g.globalAlpha=a;
   // 금은 새로 자란 만큼만 그려 두고(어두운 그림자 장, 하얀 장) 장째로 얹음
-  if(!z.cv)z.cv=[0,1].map(()=>{const c=document.createElement('canvas');c.width=VW;c.height=VH;return c});const mk=z.cr.map(p=>Math.max(1,Math.round((p.length-1)*grow)));
+  if(!z.cv)z.cv=[0,1].map(()=>PIX.mk(VW,VH));const mk=z.cr.map(p=>Math.max(1,Math.round((p.length-1)*grow)));
   if(!z.dn)z.dn=z.cr.map(()=>0);z.cv.forEach((c,pass)=>{const G=c.getContext('2d'),o=pass?0:1;G.fillStyle=pass?'#ffffff':'#08101c';z.cr.forEach((pts,n)=>{for(let i=z.dn[n];i<mk[n];i++)pline(G,pts[i][0]+o,pts[i][1]+o,pts[i+1][0]+o,pts[i+1][1]+o)})});z.dn=mk;
   g.drawImage(z.cv[0],0,0);g.drawImage(z.cv[1],0,0);
   g.globalAlpha=1}}
@@ -9643,7 +9711,7 @@ function drawShot(s){FX.dart(g,s.x,s.y,s.vx,s.vy,15,4.4,'ice',1);const x=Math.ro
 function drawFlake(f){const x=Math.round(f.x+Math.sin(f.l*7+f.x)*2),y=Math.round(f.y-f.z),k=g.globalAlpha;g.globalAlpha=k*Math.min(1,f.l*2);g.fillStyle=f.z>25?'#e9fdff':'#ffffff';if(((f.x*3)|0)%3===0){g.fillRect(x-1,y,3,1);g.fillRect(x,y-1,1,3)}else g.fillRect(x,y,1,1);g.globalAlpha=k}
 // 눈꽃: 새로 자란 만큼만 그 꽃의 그림에 덧그림(다 자란 뒤엔 그림 한 장)
 function flLine(G,x0,y0,a,d0,d1,w){const c=Math.cos(a),s=Math.sin(a)*.72;for(let d=d0;d<=d1;d+=.5)for(let k=-w-1;k<=w+1;k++){G.fillStyle=Math.abs(k)>w?'#1e3f7a':k===0?'#ffffff':'#bfefff';G.fillRect(Math.round(x0+c*d-Math.sin(a)*k),Math.round(y0+s*d+Math.cos(a)*k*.72),1,1)}}
-function flGrow(f,k,L){const o=Math.ceil(f.r)+6;if(!f.cv){f.cv=document.createElement('canvas');f.cv.width=f.cv.height=o*2;f.dn=[]}const q=f.dn[k]||(f.dn[k]={L:0,b:[0,0],tip:0});if(L<=q.L)return;const G=f.cv.getContext('2d'),a=flA(f,k),c=Math.cos(a),s=Math.sin(a)*.72;
+function flGrow(f,k,L){const o=Math.ceil(f.r)+6;if(!f.cv){f.cv=PIX.mk(o*2,o*2);f.dn=[]}const q=f.dn[k]||(f.dn[k]={L:0,b:[0,0],tip:0});if(L<=q.L)return;const G=f.cv.getContext('2d'),a=flA(f,k),c=Math.cos(a),s=Math.sin(a)*.72;
  flLine(G,o,o,a,q.L,L,1);q.L=L;[[.42,.32],[.72,.22]].forEach(([at,bl],n)=>{if(L<=f.r*at)return;const bL=Math.min(f.r*bl,(L-f.r*at)*1.2);if(bL<=q.b[n])return;for(const sg of [-1,1])flLine(G,o+c*f.r*at,o+s*f.r*at,a+sg*.85,Math.max(0,q.b[n]-1),bL,0);q.b[n]=bL});
  if(L>=f.r-.5&&!q.tip){q.tip=1;const x=Math.round(o+c*f.r),y=Math.round(o+s*f.r);G.fillStyle='#1e3f7a';G.fillRect(x-2,y-2,5,5);G.fillStyle='#ffffff';G.fillRect(x-1,y-1,3,3)}}
 // 다 핀 눈꽃이 도는 모습: 5도 간격 열두 장(한 번만 그림)
@@ -9665,7 +9733,7 @@ function drawCryoGround(c){const p=c.t/c.T,r=SK[2].r;FX.pool(g,c.x,c.y,r,'ice',.
 function drawCryoCore(c){const p=c.t/c.T,cy=c.y-10-p*4,L=FX.bake.orb(3+Math.round(p*4),'ice',1),s=L[((T*16)|0)%6];FX.spr(g,s,c.x,cy);const n=4+Math.round(p*5);g.fillStyle='#ffffff';g.fillRect(Math.round(c.x),Math.round(cy)-n-1,1,n*2+3);g.fillRect(Math.round(c.x)-n-1,Math.round(cy),n*2+3,1)}
 function drawSpike(s){if(s.t<0)return;const k=s.t/s.T,rise=Math.min(1,s.t/.06),h=Math.round(s.h*rise*(k>.75?Math.max(0,1-(k-.75)/.25):1));if(h<=0)return;const x=Math.round(s.x),y=Math.round(s.y);
  g.drawImage(spikeImg(h),x-4,y-h)}
-const SPK=new Map();function spikeImg(h){let c=SPK.get(h);if(c)return c;c=document.createElement('canvas');c.width=9;c.height=h+1;const G=c.getContext('2d'),x=4,y=h;G.fillStyle='rgba(0,0,0,.25)';G.fillRect(x-2,y,5,1);
+const SPK=new Map();PIX.on('ice',()=>{SPK.clear();FLT.clear()},6);function spikeImg(h){let c=SPK.get(h);if(c)return c;c=PIX.mk(9,h+1);const G=c.getContext('2d'),x=4,y=h;G.fillStyle='rgba(0,0,0,.25)';G.fillRect(x-2,y,5,1);
  for(let i=0;i<h;i++){const w=Math.max(0,Math.round((1-i/h)*2.2));G.fillStyle='#2a6f99';G.fillRect(x-w-1,y-i,w*2+3,1);G.fillStyle='#7fd3f0';G.fillRect(x-w,y-i,w*2+1,1);G.fillStyle=i>h*.25?'#e9fdff':'#bfefff';G.fillRect(x-w,y-i,Math.max(1,w),1)}
  G.fillStyle='#ffffff';G.fillRect(x,0,1,1);SPK.set(h,c);return c}
 // 고드름 한 자루: 32방향으로 구워 둠. 끝이 겨눈 쪽
@@ -9827,7 +9895,7 @@ const fc=()=>FIREC[(Math.random()*5)|0];
 /* ---------- 바닥: 그림은 ART.stage(src/art/40-stage.js). __X.wide면 넓은 바닥·흐르는 강을 무대 쪽이 그리므로 여기는 빈 그림 ---------- */
 const floor=__X.wide?ART.mk(1,1):ART.stage(ART.stageKey()).floor;
 // 그을린 자국
-const scorch=document.createElement('canvas');scorch.width=WW;scorch.height=WH;const sg=scorch.getContext('2d');
+const scorch=PIX.gpu(WW,WH);const sg=scorch.getContext('2d');
 function burnMark(x,y,r){for(let i=0;i<r*3;i++){const a=rnd(0,6.28),d=Math.sqrt(Math.random())*r;sg.fillStyle=Math.random()<.6?'rgba(25,18,12,.35)':'rgba(60,30,18,.3)';sg.fillRect(Math.round(x+Math.cos(a)*d),Math.round(y+Math.sin(a)*d*.72),2,1)}}
 
 /* ---------- pixel digits ---------- */
@@ -12006,8 +12074,8 @@ const HELP={ground:u=>FX.vis(u,u.cls==='light'?'help':'fx'),under:u=>FX.bodyA(u)
 function each(k){const g=F.g,p=F.prim;FX.layers(F.units.filter(u=>u!==p&&u.X.layers[k]),(u,c)=>{u.inst.setG(c);try{u.X.layers[k]()}catch(e){err(e)}u.inst.setG(g)},HELP[k]);g.globalAlpha=1;
  if(p.X.layers[k])try{p.X.layers[k]()}catch(e){err(e)}g.globalAlpha=1}
 function safe(f){try{f()}catch(e){err(e)}F.g.globalAlpha=1}
-function render(){const p=F.prim,g=F.g,P=p.X.layers;safe(()=>camStep(F.dt||1/60));
- if(FX.F!==F)FX.start(F);
+function render(){const p=F.prim,g=F.g,P=p.X.layers;PIX.frame(g);safe(()=>camStep(F.dt||1/60));
+ if(FX.F!==F){PIX.newFight();FX.start(F)}
  const [ox,oy,VW,VH]=P.begin(),stop=BE.frozen()||p.inst.isPaused();
  FX.begin(g,VW,VH,ox,oy);FX.frame((F.dt||1/60)*(p.inst.getHs()>0?.25:1),stop);
  g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.fillStyle='#1c1912';g.fillRect(0,0,VW,VH);g.setTransform(1,0,0,1,ox,oy);
