@@ -628,7 +628,7 @@ const PLAT=(function(){
  return {use,adapters,site:SITE,server:SERVER,uniq:null,get claude(){return !!(window.claude&&window.claude.use)}}})();
 
 const ONLINE=(function(){
-const BUILD='44e6fdf63e',LS='upstreams-online-v1',FAST=['f','ack','ck'],GRACE=2500;
+const BUILD='eabc1dce8f',LS='upstreams-online-v1',FAST=['f','ack','ck'],GRACE=2500;
 const now=()=>performance.now(),L=typeof location==='undefined'?null:location;
 const hex=n=>{const a=new Uint8Array(n);try{crypto.getRandomValues(a)}catch(e){for(let i=0;i<n;i++)a[i]=Math.random()*256}return Array.from(a,b=>b.toString(16).padStart(2,'0')).join('')};
 const MEM={m:null,bad:false,get(){let s=null;if(!this.bad)try{s=JSON.parse(localStorage.getItem(LS)||'null')}catch(e){}if(!s||!/^[0-9a-f]{32}$/.test(s.tok||''))s=this.m||{tok:hex(16)};return this.m=s},put(o){const s=Object.assign(this.get(),o);try{localStorage.setItem(LS,JSON.stringify(s))}catch(e){this.bad=true}}};
@@ -962,8 +962,8 @@ const TUNE={bossHp:10,reviveT:[15,25,40,60],reviveNear:24,reviveHelp:2,reviveInv
 const ULT0={s:30,low:[10,10,10,20,20]};
 const ultWait=(boss,loop)=>(loop||1)<2&&ULT0.low[boss]||ULT0.s;
 const BAL=[{hp:2.3,hp2:3.2,dmg:.8,en:240},{hp:2.6,hp2:3.6,dmg:.5,en:240},{hp:2.8,hp2:3.9,dmg:.75,en:240},{hp:4.1,dmg:1.4,en:240},{hp:3.9,dmg:1.3,en:240},{hp:6.6,dmg:.86,en:270},{hp:7.1,dmg:.63,en:360},{hp:6.8,dmg:.9,en:360},{hp:5.5,dmg:1.36,en:360},{hp:5.3,dmg:.43,en:380},
- {hp:5.5,dmg:.73,en:360},{hp:4.8,dmg:.63,en:360},{hp:5.2,dmg:.92,en:360},{hp:5.9,dmg:1.03,en:360},{hp:5.6,dmg:.66,en:370},
- {hp:5.8,dmg:1.03,en:380},{hp:6.1,dmg:.8,en:380},{hp:4.8,dmg:.65,en:390},{hp:5.8,dmg:.63,en:400},{hp:6,dmg:.69,en:410},
+ {hp:4.95,hp2:5.5,dmg:.73,en:360},{hp:4.32,hp2:4.8,dmg:.63,en:360},{hp:4.68,hp2:5.2,dmg:.92,en:360},{hp:5.31,hp2:5.9,dmg:1.03,en:360},{hp:5.04,hp2:5.6,dmg:.66,en:370},
+ {hp:5.22,hp2:5.8,dmg:1.03,en:380},{hp:5.49,hp2:6.1,dmg:.8,en:380},{hp:4.32,hp2:4.8,dmg:.65,en:390},{hp:5.22,hp2:5.8,dmg:.63,en:400},{hp:5.4,hp2:6,dmg:.69,en:410},
  {hp:5.1,dmg:1.23,en:370},{hp:5.2,dmg:1.03,en:380},{hp:4.3,dmg:1.26,en:390},{hp:5.2,dmg:.9,en:390},{hp:5.2,dmg:.98,en:400},
  {hp:4.8,dmg:1,en:410},{hp:5.3,dmg:.85,en:410},{hp:4.8,dmg:.76,en:420},{hp:6,dmg:1.34,en:430},{hp:4.9,dmg:1.15,en:430},
  {hp:5.2,dmg:.66,en:400},{hp:5.2,dmg:.8,en:400},{hp:3.9,dmg:1.09,en:410},{hp:6.5,dmg:1.77,en:420},{hp:6,dmg:1.65,en:420},
@@ -29045,7 +29045,7 @@ const SLOW=(()=>{const LS='upstreams-slow-v1',MAX=60;let L=null,dirty=false,n=0,
   if(sum>=1){if(bad>=3||n/sum<45||sw/sum>=12)note();zero()}}
  function save(){zero();if(!dirty)return;dirty=false;try{localStorage.setItem(LS,JSON.stringify(L))}catch(e){}}
  const os=()=>{const u=typeof navigator!=='undefined'&&navigator.userAgent||'';return /iPhone|iPad/.test(u)?'ios':/Android/.test(u)?'android':'etc'};
- const code=()=>'SLOW1.'+btoa(JSON.stringify({v:'44e6fdf63e',o:os(),s:[innerWidth,innerHeight,devicePixelRatio||1],L:load()}));
+ const code=()=>'SLOW1.'+btoa(JSON.stringify({v:'eabc1dce8f',o:os(),s:[innerWidth,innerHeight,devicePixelRatio||1],L:load()}));
  if(typeof document!=='undefined')document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
  return {see,save,code,get list(){return load()},clear(){L=[];dirty=true;save()}}})();
 function post(u,dt){const P=u.P;
