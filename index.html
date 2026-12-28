@@ -655,7 +655,7 @@ const PLAT=(function(){
  return {use,adapters,site:SITE,server:SERVER,uniq:null,get claude(){return !!(window.claude&&window.claude.use)}}})();
 
 const ONLINE=(function(){
-const BUILD='7df863e9e0',LS='upstreams-online-v1',FAST=['f','ack','ck'],GRACE=2500;
+const BUILD='030c92483c',LS='upstreams-online-v1',FAST=['f','ack','ck'],GRACE=2500;
 const now=()=>performance.now(),L=typeof location==='undefined'?null:location;
 const hex=n=>{const a=new Uint8Array(n);try{crypto.getRandomValues(a)}catch(e){for(let i=0;i<n;i++)a[i]=Math.random()*256}return Array.from(a,b=>b.toString(16).padStart(2,'0')).join('')};
 const MEM={m:null,bad:false,get(){let s=null;if(!this.bad)try{s=JSON.parse(localStorage.getItem(LS)||'null')}catch(e){}if(!s||!/^[0-9a-f]{32}$/.test(s.tok||''))s=this.m||{tok:hex(16)};return this.m=s},put(o){const s=Object.assign(this.get(),o);try{localStorage.setItem(LS,JSON.stringify(s))}catch(e){this.bad=true}}};
@@ -1014,7 +1014,7 @@ const HPALL=.9;
 const HARD={dmg:[[3,1],[10,1.5],[20,2.03],[39,2.09]],miss:[[3,0],[10,.2],[20,.4],[39,.4]],loop2:[1.6,.3],
   by:{7:1.3,8:1.3,9:1.15,10:1.3,11:1.3,12:1.7,13:1.2,14:1.45,15:1,16:1.25,17:1.5,18:1.45,19:1.3,20:1.15,
    21:1.4,22:2.2,23:1.5,24:1.95,25:1.7,26:2.3,27:1.6,28:2.4,29:2.1,30:1.95,
-   31:1.85,32:2.25,33:2.6,34:1.55,35:1.55,36:1.8,37:2.2,38:2.6,39:1.7}};
+   31:1.85,32:2.25,33:2.4,34:1.55,35:1.55,36:1.8,37:2.2,38:2.6,39:1.7}};
 const hardAt=(L,id)=>{if(id<=L[0][0])return L[0][1];for(let i=1;i<L.length;i++){const a=L[i-1],b=L[i];if(id<=b[0])return a[1]+(b[1]-a[1])*(id-a[0])/(b[0]-a[0])}return L[L.length-1][1]};
 const LEAD={to:999,after:8,slow:14};
 const MATE={who:{
@@ -1121,7 +1121,7 @@ const BNUM={
  30:{hp:32000,bal:{hp:9.4,dmg:.7,en:920},link:{T:1.1,gap:.28,w:14,dmg:23},meteor:{T:1.35,r:25,dmg:23},orbit:{k:1,stay:5,T:1,cr:26,dmg:20},loose:{t:6.5,b:1.9,r:22,T:1.15,w:16,dmg:23,g:3},scope:{T:1.5,w:17,dmg:26},ult:{n:6,show:.55,gap:.72,w:30,dmg:25},ult2:{t:16.5,b:2.3,r:23,T:1.25,cut:4.6,dmg:24}},
  31:{hp:29000,bal:{hp:8.8,dmg:.7,en:930},inhale:{T:3.5,last:1.25,f:23,dmg:24,wave:15,w:92,g:3},exhale:{f:18,sp:68,dmg:10},hands:{T:1.15,r:25,dmg:17,life:4,f:.012},spore:{sp:36,turn:1.4,life:6,dmg:13},spread:{T:1.4,stay:5,tick:5,dmg:16},ult:{f:24,t:15,n:3.7,keep:4,b:1.8,T:1.05,w:32,sp:72,shot:9,dmg:16}},
  32:{hp:29500,bal:{hp:8.8,dmg:.7,en:935},half:{T:1.75,dmg:22},bolts:{sp:50,turn:2.4,fly:.95,life:9,wait:4.2,dmg:17,g:3},alarm:{spd:.62,stay:4.2,dmg:13},crush:{sp:78,dmg:17},vent:{T:2.6,f:28,r:62,dmg:24},ult:{T:2.35,r:44,dmg:24}},
- 33:{hp:32000,bal:{hp:8.8,dmg:.7,en:940},mop:{T:1.05,sp:270,dmg:21,look:3.2,g:3.1},brush:{sp:118,dmg:18},arm:{T:.88,len:190,w:18,dmg:20},vacuum:{T:1.6,f:38,r:108,dmg:24},ult:{t:13.5,T:1,sp:260,dmg:20,need:.55}},
+ 33:{hp:32000,bal:{hp:8.8,dmg:.7,en:940},mop:{T:1.05,sp:270,dmg:21,look:3.2,g:3.1},brush:{sp:118,dmg:18},arm:{T:.88,len:190,w:18,dmg:20},vacuum:{T:1.6,f:38,r:108,dmg:24},ult:{t:13.5,T:1,sp:260,dmg:20,need:.5}},
  34:{hp:21700,bal:{hp:8.8,dmg:.7,en:945},sow:{n:2,T:6.5,r:48,dmg:26},reach:{T:1.1,len:180,w:17,dmg:16},puff:{t:9,dec:3.4,soft:2,r:88,dmg:22,g:3.2},slosh:{T:1.1,dmg:18},hatch:{dmg:11,heal:.0025},ult:{t:24,need:3,hit:1.6,dec:4,soft:2,b:2.2,bud:5,r:92,shot:8,dmg:15}},
  35:{hp:28000,bal:{hp:8.8,dmg:.7,en:950},volley:{T:1.1,dmg:23},march:{sp:.62,stay:5.2,dmg:21},stalk:{t:7,sp:36,r:23,T:1.05,dmg:23,g:2.8},noise:{show:.55,gap:.95,dmg:23},land:{t:5.4,dmg:18,down:8},ult:{t:15,sp:28,run:48,b:2.7,T:1.15,w:13,shot:17,dmg:26}},
  36:{hp:31500,bal:{hp:8.8,dmg:.7,en:955},half:{T:2,off:34,dmg:27},coord:{T:1.15,w:24,dmg:20},big:{push:.1,T:1.05,stay:7,spd:.62,brake:1.15,back:.25,dmg:16,g:3},drift:{T:2.4,f:30,dmg:29,shot:12},storm:{sp:80,dmg:18},ult:{t:20,hold:2.1,tol:.28,sp:.15,b:3.3,T:1.25,lane:15,dmg:24}},
@@ -32398,7 +32398,7 @@ const SLOW=(()=>{const LS='upstreams-slow-v1',MAX=60;let L=null,dirty=false,n=0,
   if(sum>=1){if(bad>=3||n/sum<45||sw/sum>=12)note();zero()}}
  function save(){zero();if(!dirty)return;dirty=false;try{localStorage.setItem(LS,JSON.stringify(L))}catch(e){}}
  const os=()=>{const u=typeof navigator!=='undefined'&&navigator.userAgent||'';return /iPhone|iPad/.test(u)?'ios':/Android/.test(u)?'android':'etc'};
- const code=()=>'SLOW1.'+btoa(JSON.stringify({v:'7df863e9e0',o:os(),s:[innerWidth,innerHeight,devicePixelRatio||1],L:load()}));
+ const code=()=>'SLOW1.'+btoa(JSON.stringify({v:'030c92483c',o:os(),s:[innerWidth,innerHeight,devicePixelRatio||1],L:load()}));
  if(typeof document!=='undefined')document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
  return {see,save,code,get list(){return load()},clear(){L=[];dirty=true;save()}}})();
 function post(u,dt){const P=u.P;
