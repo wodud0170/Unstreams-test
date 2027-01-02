@@ -555,7 +555,8 @@ body.sparring #scr{display:none}
 .cdl>.cdi{margin-right:-7px}.cd-up{color:#ffd15c}.cd-lo{color:#a9bccd}.cd-og{color:#cfa0ff}.cdl+.ilg{--ih:clamp(118px,calc(100vh - 198px),232px);margin-top:4px}
 @supports (height:1dvh){.cdl+.ilg{--ih:clamp(118px,calc(100dvh - 198px),232px)}}@media (max-width:560px){.cdl+.ilg{--ih:158px}}
 body.wide #bHp{position:relative}
-body.wide #bHp::after{content:'';position:absolute;inset:0;background:linear-gradient(#fff3d0,#fff3d0) var(--o1,68%) 0/2px 100% no-repeat,linear-gradient(#fff3d0,#fff3d0) var(--o2,36%) 0/2px 100% no-repeat}
+body.wide #bHp::after{content:'';position:absolute;inset:0;background:linear-gradient(var(--k1,#fff3d0),var(--k1,#fff3d0)) var(--o1,68%) 0/var(--w1,2px) 100% no-repeat,linear-gradient(var(--k2,#fff3d0),var(--k2,#fff3d0)) var(--o2,36%) 0/var(--w2,2px) 100% no-repeat}
+#bossbar.l1g{--k1:#ffc63a;--w1:4px}#bossbar.l2g{--k2:#ffc63a;--w2:4px}#bossbar.l1x{--k1:transparent}#bossbar.l2x{--k2:transparent}
 </style>
 <style>html[data-sc=abc] body{overflow-wrap:break-word;-webkit-hyphens:auto;hyphens:auto;hyphenate-limit-chars:11 4 4}
 html[data-sc=abc] :is(h1,h2,b,button,.btn,#scnTx,#scnWho,#bossbar,.pm){-webkit-hyphens:manual;hyphens:manual}
@@ -658,7 +659,7 @@ const PLAT=(function(){
  return {use,adapters,site:SITE,server:SERVER,uniq:null,get claude(){return !!(window.claude&&window.claude.use)}}})();
 
 const ONLINE=(function(){
-const BUILD='1d1ed45760',LS='upstreams-online-v1',FAST=['f','ack','ck'],GRACE=2500;
+const BUILD='171de5e6bb',LS='upstreams-online-v1',FAST=['f','ack','ck'],GRACE=2500;
 const now=()=>performance.now(),L=typeof location==='undefined'?null:location;
 const hex=n=>{const a=new Uint8Array(n);try{crypto.getRandomValues(a)}catch(e){for(let i=0;i<n;i++)a[i]=Math.random()*256}return Array.from(a,b=>b.toString(16).padStart(2,'0')).join('')};
 const MEM={m:null,bad:false,get(){let s=null;if(!this.bad)try{s=JSON.parse(localStorage.getItem(LS)||'null')}catch(e){}if(!s||!/^[0-9a-f]{32}$/.test(s.tok||''))s=this.m||{tok:hex(16)};return this.m=s},put(o){const s=Object.assign(this.get(),o);try{localStorage.setItem(LS,JSON.stringify(s))}catch(e){this.bad=true}}};
@@ -1251,6 +1252,8 @@ MK(39,'steward',{start:[760,1090],via:1,box:[[590,520,{c:20}],[60,50,{c:20}],[11
 const WT={
  out:[.66,.33],
  outs:{26:[.61,.39],29:[.74,.37],30:[.6,.22],33:[.6,.4],34:[.62,.24],36:[.6,.4],39:[.57,.23]},
+ near:.1,end:.08,pour:7.5,
+ skip:.12,skipEnd:.05,
  hp:{1:2.4,2:2.7,3:2.2,4:1.9,5:1.6,6:1.45,7:.95,8:.95,9:.96,14:1.04,15:.77,30:.82,39:.78},hp0:.86,hpL2:{1:1.7,2:1.7,3:1.6,4:1.5,5:1.5,14:.9,15:.85},hp2:.95,
  brisk:{5:.75,9:.7,14:.75,15:.72},
  dmg:{2:.8,4:1,6:.9},
@@ -20124,14 +20127,18 @@ const hasFresh=()=>!!(S.fresh&&S.fresh.some(k=>k!==S.lastK&&moveOk(k)));
 function drawFresh(){while(S.fresh&&S.fresh.length){const k=S.fresh.shift();if(moveOk(k)&&k!==S.lastK)return k}return null}
 function think(){
  if(S.roar){S.roar=false;act('roar',1.3,[[0,()=>{pose('cast');snd('phase');shake(5);burst(D.x,D.y,30,'#ffffff',24)}]]);return}
- if(!S.last&&B.last&&D.hp/D.max<(B.last.at||.2)){S.last=true;S.bag=[];S.queue=[];if(B.last.on)B.last.on();banner(B.last.n,LX(10751,"막판"));act('last',1.5,[[0,()=>{pose('cast');snd('phase');shake(6);burst(D.x,D.y,36,'#ff8a5a',30)}]]);return}
+ if(!S.last&&B.last&&!fleeing()&&D.hp/D.max<(B.last.at||.2)){S.last=true;S.bag=[];S.queue=[];if(B.last.on)B.last.on();banner(B.last.n,LX(10751,"막판"));act('last',1.5,[[0,()=>{pose('cast');snd('phase');shake(6);burst(D.x,D.y,36,'#ff8a5a',30)}]]);return}
  const u=ultDue();if(u)return ultStart(u);
  if(S.queue.length){const k=S.queue.shift();if(moveOk(k))return cast(k)}
  const k=openNow()||drawFresh()||drawMove();if(k)cast(k);else act('rest',.6,[])}
 function idleAfter(){return S.queue.length?.2:rnd(.5,1.1)*(S.last?.6:S.phase>0?.8:1)*(S.v.idle||1)*(B.again?1:B.brisk||1)}
 function chain(...L){if(B.again||S.queue.length||hasFresh())return;const c=L.filter(k=>k!==S.lastK&&moveOk(k)&&!notYet(k));if(c.length)S.queue.push(any(c))}
 
-function ultDue(){const L=S.ultQ;if(!L.length||S.ultGap>0)return null;const f=D.hp/D.max;let r=null;while(L.length&&f<L[0].at)r=L.shift();return r&&r.u}
+const downed=()=>!S.ult&&(S.groggy>0||S.held||!!S.act&&D.pose==='tired'&&(S.trT||0)<8);
+function downStep(dt){const f=D.hp/D.max;S.trT=S.act&&D.pose==='tired'&&!S.ult&&!(S.groggy>0)&&!S.held?(S.trT||0)+dt:0;if(!downed()||S.skF==null){S.skF=f;return}
+ if(!S.ultQ.length||S.pvp||B.id===41||B.id===40&&!B.again)return;if(S.skF-f<WT.skip&&f>WT.skipEnd)return;const L=S.ultQ.filter(q=>!(f<q.at&&S.skF>=q.at));if(L.length<S.ultQ.length){S.skN=(S.skN||0)+S.ultQ.length-L.length;S.ultQ=L}}
+const fleeing=()=>!!TR&&(TR.due>0||!!B.own&&TR.i<2);
+function ultDue(){const L=S.ultQ;if(!L.length||S.ultGap>0||fleeing())return null;const f=D.hp/D.max;let r=null;while(L.length&&f<L[0].at)r=L.shift();return r&&r.u}
 function ultStart(u){minionWipe();S.queue=[];S.bag=[];S.tell=S.tell0*(S.netK||1);for(const h of haz)if(!h.fired&&!h.keep)h.dead=true;dropLeft();for(const b of bul)b.life=Math.min(b.life,.5);
  S.ult={u,t:0,cast:true,h0:stats.hurtN,hu:UNITS.map(q=>q.hurtN||0),bu:UNITS.map(q=>q.blkN||0)};S.ultN=(S.ultN||0)+1;S.log.push('ult');S.dim=0;banner(u.n,LX(10750,"필살기"),u.tip);snd('ult');shake(4);
  seq('ult',function*(){pose('ult');yield u.cast||1.8;S.ult.cast=false;return yield* u.run(u)},ok=>ultEnd(ok))}
@@ -20383,7 +20390,7 @@ function mpic(m,name,alt,o){const k=ART.bosses['p_'+name]?name:alt;ART.prop(g,k,
 function openUp(t,why){if(S.ult||over)return;if(S.groggy<t){if(S.act)S.mv=null;S.body=null;S.untarget=0;for(const h of haz)if(!h.fired&&!h.keep)h.dead=true;dropLeft();groggy(t,why)}}
 function minionBeat(){const M=B.minions;if(!M)return;if(S.mobAt==null)S.mobAt=ET+(M.first||5);const n=mobs().filter(m=>!m.dead&&!m.extra).length;
  if(n>0)S.mobHad=true;else if(S.mobHad){S.mobHad=false;S.mobAt=ET+(M.every||14)*(S.last?.75:1);if(!S.ult&&!S.mobWipe){S.mobClr=(S.mobClr||0)+1;if(M.clear)M.clear()};S.mobWipe=false}}
-function minionPre(){const M=B.minions;if(!M||S.mobAt==null||ET<S.mobAt||S.mobHad||S.roar)return false;if(!S.last&&B.last&&D.hp/D.max<(B.last.at||.2))return false;if(ultDue0())return false;S.mobAt=ET+6;S.mobN=(S.mobN||0)+1;cast(M.move);return true}
+function minionPre(){const M=B.minions;if(!M||S.mobAt==null||ET<S.mobAt||S.mobHad||S.roar||fleeing())return false;if(!S.last&&B.last&&D.hp/D.max<(B.last.at||.2))return false;if(ultDue0())return false;S.mobAt=ET+6;S.mobN=(S.mobN||0)+1;cast(M.move);return true}
 const ultDue0=()=>S.ultQ.length&&S.ultGap<=0&&D.hp/D.max<S.ultQ[0].at;
 function minionWipe(){if(typeof mobClear!=='function'||!mobs().length)return;S.mobWipe=true;mobClear()}
 let CUE=new Map();PIX.on('cue',()=>{CUE=new Map()},0);
@@ -20505,23 +20512,31 @@ function tripUpd(dt){const T=TR,s=spotOf(),G=T.log[T.i];T.t+=dt;T.ft+=dt;T.fade=
  if(T.mode==='wipe'){S.untarget=99;T.wt+=dt;T.fade=clamp((T.wt-.35)/.7,0,1);if(T.wt>=WT.wipe)tripRise();return}
  runStep(dt);
  if(T.mode==='go'){G.go+=dt;S.untarget=99;S.idle=1;campStep();
-  if(T.flee)fleeStep(dt);else if(T.hid&&people().some(u=>Math.hypot(u.x-s.bx,(u.y-s.by)/SQ)<230))popUp();
+  if(T.cut){T.cut+=dt;T.fade=clamp((T.cut-.95)/.35,0,1);if(T.cut>=1.35){tripCut();return}}
+  if(T.flee)fleeStep(dt);else if(!T.cut&&T.hid&&people().some(u=>Math.hypot(u.x-s.bx,(u.y-s.by)/SQ)<230))popUp();
   legUpd(dt);
   const busy=people().some(u=>mobs().some(q=>!q.off&&Math.hypot(q.x-u.x,(q.y-u.y)/SQ)<200)||haz.some(h=>!h.dead&&Math.hypot(h.x-u.x,h.y-u.y)<260))||legBusy();
   if(busy)T.idle=0;else{T.idle+=dt;G.idle+=dt;G.idleMax=Math.max(G.idleMax,T.idle)}
   T.calm=busy?0:T.calm+dt;if(T.calm>.8){const u=people()[0];if(u&&LAND.at(u.x,u.y)>10&&!legIn(u))T.cp=[u.x,u.y]}
-  T.wait=Math.max(0,T.wait-dt);if(!T.flee&&!T.hid&&!T.wait&&people().some(u=>inCore(u,s)))tripFight()}
- else{G.fight+=dt;if(T.i<2&&D.hp/D.max<=T.out[T.i]&&!S.ult&&D.z<4&&!(S.groggy>0)&&!S.untarget&&!S.roar)tripLeave()}}
+  T.wait=Math.max(0,T.wait-dt);if(!T.flee&&!T.cut&&!T.hid&&!T.wait&&people().some(u=>inCore(u,s)))tripFight()}
+ else{G.fight+=dt;if(fleeDue(dt))tripLeave()}}
+const pouringUlt=()=>UNITS.some(u=>u.isP&&!u.down&&((u.P.ulv||0)>.31||u.P.ula>0));
+function fleeDue(dt){const T=TR,f=D.hp/D.max;if(T.i>1||f>T.out[T.i]||f<=WT.end){T.due=T.pour=0;return false}
+ T.due=(T.due||0)+dt;if(S.ult||D.z>=4||S.untarget||S.roar||downed())return false;
+ if(pouringUlt()&&(T.pour||0)<WT.pour){T.pour=(T.pour||0)+dt;return false}return true}
 function tripFight(){const T=TR,s=spotOf(),i=T.i,lead=people()[0],re=T.re;T.re=0;T.cp=[lead.x,lead.y];legEnd();T.camps=[];for(const m of MOBS)if(!m.dead)gone(m);MOBS=[];
  frameTo(s.ox,s.oy,340,250);T.mode='fight';T.ft=0;B=TRW.fight;
  UNITS.forEach(u=>{const P=u.P,x=clamp(P.x,26,314),y=clamp(P.y,76,234);if(Math.abs(x-P.x)+Math.abs(y-P.y)>2){P.x=x;P.y=y;LAND.push(P,8);P.dashT=0;P.inv=Math.max(P.inv||0,.8);u.px0=P.x;u.py0=P.y;ring(P.x,P.y,18,'#e9dcc0',.4);if(u.ai)u.ai.release()}});
  bossWipe();bossSet(phOf(i));if(s.at){D.x=s.at[0];D.y=s.at[1]}T.hp0=D.hp;T.q0=S.ultQ.slice();T.last0=S.last;T.sc=UNITS.map(u=>u.sc?u.sc.n:0);
- S.untarget=0;S.idle=.5;S.lastK=null;S.ultGap=Math.max(3,S.ultGap||0);S.fresh=!re&&phOf(i)>phOf(i-1)?freshMoves():null;rimMake();devStart(i);
+ S.untarget=0;S.idle=.5;S.lastK=null;S.ultGap=Math.max(3,S.ultGap||0);{ const a=T.lf==null?-1:phOf(T.lf),b=phOf(i);S.fresh=!re&&b>a?Object.keys(B.moves).filter(k=>{const p=B.moves[k].p||0;return p>a&&p<=b&&!notYet(k)&&weightOf(k)>0}):null;T.lf=i}rimMake();devStart(i);
  if(B.enter)B.enter(i);act('roar',1.05,[[0,()=>{pose('cast');snd('phase');shake(5);burst(D.x,D.y,26,'#ffffff',24)}]])}
 function clearField(k){for(const h of haz)if(!h.fired||k)h.dead=true;for(const b of bul)b.life=Math.min(b.life,.25);S.act=null;S.mv=null;S.body=null;S.hop=null;S.pre=null;S.preview=null;S.groggy=0;S.reb=null;S.gls=[];S.ult=null;S.dpsCheck=null;ultClear();dropLeft();D.pose=null;S.queue=[];S.bag=[]}
-function tripLeave(){const T=TR,i=T.i+1;if(B.leave)B.leave(T.i);clearField(1);devClear();for(const m of MOBS)if(!m.dead)gone(m);
+function tripLeave(){const T=TR,i=T.i<1&&D.hp/D.max<=T.out[1]+WT.near?2:T.i+1,jump=i-T.i>1;T.due=T.pour=0;if(B.leave)B.leave(T.i);clearField(1);devClear();for(const m of MOBS)if(!m.dead)gone(m);
  for(const u of UNITS){if(u.down&&W.rise)W.rise(u,.5);u.P.hp=Math.min(u.P.max,u.P.hp+u.P.max*(cfg.loop>1?WT.heal2:WT.heal));ring(u.x,u.y,18,'#7dff8a',.5);burst(u.x,u.y-6,10,'#7dff8a',12)}snd('breath');shake(4);burst(D.x,D.y,30,'#ffffff',30);
- toMap();MOBS=[];B=TRW.go;const x=D.x,y=D.y;T.rim=[];bossWipe();bossSet(phOf(i));bareS();D.x=x;D.y=y;tripSpot(i);T.flee=1e-6;T.trail=[];{const u=people()[0]||UNITS[0];T.cp=[u.x,u.y]}}
+ toMap();MOBS=[];B=TRW.go;const x=D.x,y=D.y;T.rim=[];bossWipe();bossSet(phOf(i));bareS();D.x=x;D.y=y;tripSpot(jump?1:i,jump?2:null);T.cut=jump?1e-6:0;T.flee=1e-6;T.trail=[];{const u=people()[0]||UNITS[0];T.cp=[u.x,u.y]}}
+function tripCut(){const T=TR,p=UNITS[0].P;bareS();legEnd();T.cut=0;T.skS=(T.skS||0)+1;roadMake(2);const s0=Math.max(-RD.s0,-110),a=roadS(s0),b=roadS(s0+96);WORLD.shift(p.x-a.x,p.y-a.y);tripSpot(2);
+ UNITS.forEach((u,k)=>{const q=around([a.x,a.y],k);u.P.x=q.x;u.P.y=q.y;u.P.dashT=0;u.px0=q.x;u.py0=q.y;if(u.ai)u.ai.release()});
+ T.cp=[a.x,a.y];T.calm=0;T.hid=0;T.trail=[];T.fade=1;D.z=0;D.hide=false;const s=spotOf(2);if(T.m.flee==='sink'){D.x=s.bx;D.y=s.by;D.hide=true;T.hid=1;T.flee=0}else{D.x=b.x;D.y=b.y;T.flee=1e-6}}
 function fleeStep(dt){const T=TR,s=spotOf(),k=T.m.flee||'run';T.flee+=dt;const near=people().some(u=>inSee(D,u,1.35)),sp=T.flee<.45?0:near?165:420;D.st='walk';
  if(T.flee<.45){pose('tell');return}
  if(k==='sink'){if(!D.hide){D.hide=true;snd('stone');shake(3);burst(D.x,D.y,24,'#8a7a5a',26);ring(D.x,D.y,30,'#e9dcc0',.4)}if(T.flee>1){D.x=s.bx;D.y=s.by;T.flee=0;T.hid=1;pose(null);D.st='idle'}return}
@@ -20530,7 +20545,7 @@ function fleeStep(dt){const T=TR,s=spotOf(),k=T.m.flee||'run';T.flee+=dt;const n
  if(Math.hypot(D.x-s.bx,D.y-s.by)<4||T.flee>14){D.x=s.bx;D.y=s.by;D.z=0;T.flee=0;pose(null);D.st='idle';S.face=-1}}
 function popUp(){const T=TR;T.hid=0;D.hide=false;snd('phase');shake(4);burst(D.x,D.y,28,'#e9dcc0',30);ring(D.x,D.y,34,'#ffffff',.4);S.face=-1;T.wait=Math.max(T.wait,.4)}
 function tripWipe(){const T=TR;if(T.mode==='wipe')return;T.was=T.mode;T.mode='wipe';T.wt=0;T.wipes++;T.log[T.i].wipe++;S.untarget=99;clearField(1);snd('ultBad')}
-function tripRise(){const T=TR,i=T.i,f=T.was==='fight',cp=T.cp;clearField(1);devClear();for(const m of MOBS)if(!m.dead)gone(m);if(f)toMap();haz=[];bul=[];bolts=[];fx=[];MOBS=[];B=TRW.go;LAND.fix(q=>q.k==='rock');T.rim=[];
+function tripRise(){if(TR.cut)tripCut();const T=TR,i=T.i,f=T.was==='fight',cp=T.cp;clearField(1);devClear();for(const m of MOBS)if(!m.dead)gone(m);if(f)toMap();haz=[];bul=[];bolts=[];fx=[];MOBS=[];B=TRW.go;LAND.fix(q=>q.k==='rock');T.rim=[];
  const at=f?2:roadOf(cp[0],cp[1])[1];bossWipe();bossSet(phOf(i));bareS();legEnd();if(f){D.hp=T.hp0;S.ultQ=T.q0.slice();S.last=T.last0;S.ultGap=6}const s=spotOf(i);D.x=s.bx;D.y=s.by;T.flee=0;T.hid=0;tripSpot(i,at);T.re=f?1:0;T.wait=f?1.2:0;if(B.reset)B.reset(i,f);
  UNITS.forEach((u,k)=>{const q=around(cp,k);if(W.rise)W.rise(u,1,q.x,q.y);if(u.sc&&T.sc)u.sc.n=Math.max(u.sc.n,T.sc[k])});T.fade=1}
 const leadOf=u=>{const H=UNITS.filter(q=>q.isP&&q!==u);if(!H.length)return u.isP?null:LEAD();const mine=H.find(q=>q.id===u.by);if(mine&&!mine.down)return mine;let b=null,bd=1e9;for(const q of H){const d=dist(q,u)+(q.down?90:0);if(d<bd){bd=d;b=q}}return b};
@@ -26556,7 +26571,7 @@ function update(dt,mod){if(!S||frozen())return;mod=mod||{};const firm=!!S.ult||!
  S.untarget=Math.max(0,S.untarget-dt);S.guardDown=Math.max(0,(S.guardDown||0)-dt);if(S.slowTurn>0){S.slowTurn-=dt;if(S.slowTurn<=0)S.turn=2.2}
  D.flash=Math.max(0,D.flash-dt);
  if(!over){
-  if(TR)tripUpd(dt);if(inFight())pushGuard();
+  downStep(dt);if(TR)tripUpd(dt);if(inFight())pushGuard();
   const ph=phases();if(S.phase<ph.length&&D.hp/D.max<ph[S.phase]){S.phase++;S.roar=true;S.fresh=freshMoves();if(B.onPhase)B.onPhase();S.tell0=Math.max(.72,S.tell0-.08);S.bag=[];S.queue=[]}
   if(!S.enraged&&ET>cfg.enrage){S.enraged=true;S.dmgMul=1.5;S.tell0*=.8;FX.say(LX(13426,"광폭화"),D.x,D.y-44,'#ff6b5a');snd('phase')}
   if(S.held||TR&&TR.mode!=='fight'){}
@@ -26717,7 +26732,8 @@ function drawOver(mid){if(!S)return;
 
 const $=s=>document.getElementById(s);
 function showBar(on){$('bossbar').hidden=!on;if(on){$('bName').textContent=bossName(B,cfg.loop);const e=$('bTag');if(e){const L=(S.temper||[]).map(t=>t.n);if(S.water&&!S.water.calm)L.push(S.water.n);e.textContent=L.join(' · ')}}}
-let barT=0;function updBar(){barT-=1;if(barT>0)return;barT=6;{const b=$('bossbar'),c=S.ckT!=null&&ET-S.ckT<.5;if(b.classList.contains('ck')!==c)b.classList.toggle('ck',c)}$('bFill').style.width=(100*(W.bar?W.bar():D.hp/D.max)).toFixed(1)+'%';
+let barL='';function barLines(){const f=D.hp/D.max,n=TR?TR.cut?2:TR.i:0,k=!TR?'':TR.out.map((v,i)=>i<n||f<=v&&f<=WT.end?'x':f<=v?'g':'-').join('');if(k===barL)return;barL=k;const c=$('bossbar').classList;for(let i=0;i<2;i++)for(const q of 'xg')c.toggle('l'+(i+1)+q,k[i]===q)}
+let barT=0;function updBar(){barT-=1;if(barT>0)return;barT=6;barLines();{const b=$('bossbar'),c=S.ckT!=null&&ET-S.ckT<.5;if(b.classList.contains('ck')!==c)b.classList.toggle('ck',c)}$('bFill').style.width=(100*(W.bar?W.bar():D.hp/D.max)).toFixed(1)+'%';
  const extra=[];if(S.groggy>0)extra.push(LX(13427,"그로기"));else if(S.phase>0)extra.push(LX(13428,"{0}페이즈",((S.phase)+(1))));if(B.id===9)extra.push(S.armor?LX(1090,"갑옷"):LX(13429,"갑옷 깨짐 {0}초",(Math.ceil(S.armorT))));if(S.enraged)extra.push(LX(13426,"광폭화"));
  const m=Math.floor(ET/60),s=Math.floor(ET%60);$('bInfo').textContent=m+':'+String(s).padStart(2,'0')+(extra.length?' · '+extra.join(' · '):'')}
 function showResult(){if(W.onOver)W.onOver(over,{ET,stats,B})}
@@ -27391,11 +27407,11 @@ const ULI=.3,ULH=.65;
    knight:{pre:()=>P.leap&&P.leap.ph==='gather'?P.leap:null,on:()=>P.leap&&P.leap.ph!=='gather'},
    spirit:{pre:()=>P.cast&&!P.cast.sum?P.cast:null,on:()=>P.beam},
    ice:{pre:()=>P.cast,on:()=>zero&&zero.ph==='still'},
-   fire:{pre:()=>P.cast&&P.cast.k==='ult'?P.cast:null}}[__X.unit&&__X.unit.cls],up=update;
+   fire:{pre:()=>P.cast&&P.cast.k==='ult'?P.cast:null,aft:()=>sun}}[__X.unit&&__X.unit.cls],up=update;
  const pre=()=>{const p=U.pre&&U.pre();return p&&(P.ulb||0)<p.T+.05?p:null},arm=()=>{if(!P.down&&(pre()||U.on&&U.on())){P.ulv=ULH;P.inv=Math.max(P.inv,ULH);P.halo=true;return true}return false};
  if(U){const pr=__press,rl=__release;
  __press=function(k){pr(k);if(k==='ult')arm()};__release=function(k,c){rl(k,c);if(k==='ult')arm()};
- update=function(dt){const h=hs>0;arm();up(dt);if(paused||BE.frozen())return;if(P.down){P.ulv=0;return}
+ update=function(dt){const h=hs>0;arm();up(dt);if(U.aft)P.ula=U.aft()?1:0;if(paused||BE.frozen())return;if(P.down){P.ulv=0;return}
   if(U.pre&&U.pre()){if(!h)P.ulb=(P.ulb||0)+dt}else P.ulb=P.cd[4]>0?0:Math.max(0,(P.ulb||0)-dt*.2);
   if(arm()||!(P.ulv>0))return;
   if(P.ulv>ULI){if(P.inv<=ULH)P.inv=ULI;P.ulv=ULI}else if(!h)P.ulv=Math.max(0,P.ulv-dt);
@@ -27549,6 +27565,7 @@ WORLD.move((dx,dy,seen)=>{const mv=(o,no)=>WORLD.mv(o,dx,dy,seen,no);mv(P,['segs
  for(const f of [()=>shots,()=>ashots,()=>bshots,()=>parts,()=>nums,()=>ghosts,()=>rings,()=>zones,()=>falls,()=>slashes,()=>extras,()=>streaks,()=>flashes,()=>nades,()=>yanks,()=>cracks,()=>zero,()=>icis,()=>flowers,()=>flakes,()=>waves,()=>spikes,()=>cryos,()=>sun,()=>wilds,()=>wtiles,()=>meteors,()=>patches,()=>smH,()=>beams,()=>smites,()=>sancts,()=>breaths,()=>strikes,()=>sprojs,()=>zaps,()=>spirits]){let L=null;try{L=f()}catch(e){continue} if(L)mv(L)}
  try{for(const s of spirits){if(typeof s.hx==='number')s.hx-=dx;if(typeof s.hy==='number')s.hy-=dy}}catch(e){}
  for(const k of ['cast','leap','way','wayUp','ici','slam','ult','sanc','evade','mo','chop','sw3','bash','quake','charge','roll','dance','th','smash','cr','beam'])if(P[k]&&typeof P[k]==='object'){mv(P[k]);if(P[k].go)mv(P[k].go)}
+ if(P.cast&&P.cast.sum&&P.cast.sum.at)mv(P.cast.sum.at);
  if(P.wayUp&&P.wayUp.L)mv(P.wayUp.L);if(P.dance&&P.dance.clones)mv(P.dance.clones);
  });
 return {PR,P,start,update,ui,draw,AIM,ST,keys,SK,ULT,PASS,MAXSL,D,cam,__press,__release,__dash,press,release,dash,isPaused:()=>paused,setG(x){g=x},getHs:()=>hs,ext:{},hit:hitBoss,kill(){DEAD=true},
@@ -28223,11 +28240,11 @@ const ULI=.3,ULH=.65;
    knight:{pre:()=>P.leap&&P.leap.ph==='gather'?P.leap:null,on:()=>P.leap&&P.leap.ph!=='gather'},
    spirit:{pre:()=>P.cast&&!P.cast.sum?P.cast:null,on:()=>P.beam},
    ice:{pre:()=>P.cast,on:()=>zero&&zero.ph==='still'},
-   fire:{pre:()=>P.cast&&P.cast.k==='ult'?P.cast:null}}[__X.unit&&__X.unit.cls],up=update;
+   fire:{pre:()=>P.cast&&P.cast.k==='ult'?P.cast:null,aft:()=>sun}}[__X.unit&&__X.unit.cls],up=update;
  const pre=()=>{const p=U.pre&&U.pre();return p&&(P.ulb||0)<p.T+.05?p:null},arm=()=>{if(!P.down&&(pre()||U.on&&U.on())){P.ulv=ULH;P.inv=Math.max(P.inv,ULH);P.halo=true;return true}return false};
  if(U){const pr=__press,rl=__release;
  __press=function(k){pr(k);if(k==='ult')arm()};__release=function(k,c){rl(k,c);if(k==='ult')arm()};
- update=function(dt){const h=hs>0;arm();up(dt);if(paused||BE.frozen())return;if(P.down){P.ulv=0;return}
+ update=function(dt){const h=hs>0;arm();up(dt);if(U.aft)P.ula=U.aft()?1:0;if(paused||BE.frozen())return;if(P.down){P.ulv=0;return}
   if(U.pre&&U.pre()){if(!h)P.ulb=(P.ulb||0)+dt}else P.ulb=P.cd[4]>0?0:Math.max(0,(P.ulb||0)-dt*.2);
   if(arm()||!(P.ulv>0))return;
   if(P.ulv>ULI){if(P.inv<=ULH)P.inv=ULI;P.ulv=ULI}else if(!h)P.ulv=Math.max(0,P.ulv-dt);
@@ -28450,6 +28467,7 @@ WORLD.move((dx,dy,seen)=>{const mv=(o,no)=>WORLD.mv(o,dx,dy,seen,no);mv(P,['segs
  for(const f of [()=>shots,()=>ashots,()=>bshots,()=>parts,()=>nums,()=>ghosts,()=>rings,()=>zones,()=>falls,()=>slashes,()=>extras,()=>streaks,()=>flashes,()=>nades,()=>yanks,()=>cracks,()=>zero,()=>icis,()=>flowers,()=>flakes,()=>waves,()=>spikes,()=>cryos,()=>sun,()=>wilds,()=>wtiles,()=>meteors,()=>patches,()=>smH,()=>beams,()=>smites,()=>sancts,()=>breaths,()=>strikes,()=>sprojs,()=>zaps,()=>spirits]){let L=null;try{L=f()}catch(e){continue} if(L)mv(L)}
  try{for(const s of spirits){if(typeof s.hx==='number')s.hx-=dx;if(typeof s.hy==='number')s.hy-=dy}}catch(e){}
  for(const k of ['cast','leap','way','wayUp','ici','slam','ult','sanc','evade','mo','chop','sw3','bash','quake','charge','roll','dance','th','smash','cr','beam'])if(P[k]&&typeof P[k]==='object'){mv(P[k]);if(P[k].go)mv(P[k].go)}
+ if(P.cast&&P.cast.sum&&P.cast.sum.at)mv(P.cast.sum.at);
  if(P.wayUp&&P.wayUp.L)mv(P.wayUp.L);if(P.dance&&P.dance.clones)mv(P.dance.clones);
  });
 return {shots:()=>shots,total:()=>total,PR,P,start,update,ui,draw,AIM,ST,keys,SK,ULT,PASS,MAXSL,D,cam,__press,__release,__dash,press,release,dash,isPaused:()=>paused,setG(x){g=x},getHs:()=>hs,ext:{way:NUM.way},hit:hitBoss,kill(){DEAD=true},
@@ -29048,11 +29066,11 @@ const ULI=.3,ULH=.65;
    knight:{pre:()=>P.leap&&P.leap.ph==='gather'?P.leap:null,on:()=>P.leap&&P.leap.ph!=='gather'},
    spirit:{pre:()=>P.cast&&!P.cast.sum?P.cast:null,on:()=>P.beam},
    ice:{pre:()=>P.cast,on:()=>zero&&zero.ph==='still'},
-   fire:{pre:()=>P.cast&&P.cast.k==='ult'?P.cast:null}}[__X.unit&&__X.unit.cls],up=update;
+   fire:{pre:()=>P.cast&&P.cast.k==='ult'?P.cast:null,aft:()=>sun}}[__X.unit&&__X.unit.cls],up=update;
  const pre=()=>{const p=U.pre&&U.pre();return p&&(P.ulb||0)<p.T+.05?p:null},arm=()=>{if(!P.down&&(pre()||U.on&&U.on())){P.ulv=ULH;P.inv=Math.max(P.inv,ULH);P.halo=true;return true}return false};
  if(U){const pr=__press,rl=__release;
  __press=function(k){pr(k);if(k==='ult')arm()};__release=function(k,c){rl(k,c);if(k==='ult')arm()};
- update=function(dt){const h=hs>0;arm();up(dt);if(paused||BE.frozen())return;if(P.down){P.ulv=0;return}
+ update=function(dt){const h=hs>0;arm();up(dt);if(U.aft)P.ula=U.aft()?1:0;if(paused||BE.frozen())return;if(P.down){P.ulv=0;return}
   if(U.pre&&U.pre()){if(!h)P.ulb=(P.ulb||0)+dt}else P.ulb=P.cd[4]>0?0:Math.max(0,(P.ulb||0)-dt*.2);
   if(arm()||!(P.ulv>0))return;
   if(P.ulv>ULI){if(P.inv<=ULH)P.inv=ULI;P.ulv=ULI}else if(!h)P.ulv=Math.max(0,P.ulv-dt);
@@ -29249,6 +29267,7 @@ WORLD.move((dx,dy,seen)=>{const mv=(o,no)=>WORLD.mv(o,dx,dy,seen,no);mv(P,['segs
  for(const f of [()=>shots,()=>ashots,()=>bshots,()=>parts,()=>nums,()=>ghosts,()=>rings,()=>zones,()=>falls,()=>slashes,()=>extras,()=>streaks,()=>flashes,()=>nades,()=>yanks,()=>cracks,()=>zero,()=>icis,()=>flowers,()=>flakes,()=>waves,()=>spikes,()=>cryos,()=>sun,()=>wilds,()=>wtiles,()=>meteors,()=>patches,()=>smH,()=>beams,()=>smites,()=>sancts,()=>breaths,()=>strikes,()=>sprojs,()=>zaps,()=>spirits]){let L=null;try{L=f()}catch(e){continue} if(L)mv(L)}
  try{for(const s of spirits){if(typeof s.hx==='number')s.hx-=dx;if(typeof s.hy==='number')s.hy-=dy}}catch(e){}
  for(const k of ['cast','leap','way','wayUp','ici','slam','ult','sanc','evade','mo','chop','sw3','bash','quake','charge','roll','dance','th','smash','cr','beam'])if(P[k]&&typeof P[k]==='object'){mv(P[k]);if(P[k].go)mv(P[k].go)}
+ if(P.cast&&P.cast.sum&&P.cast.sum.at)mv(P.cast.sum.at);
  if(P.wayUp&&P.wayUp.L)mv(P.wayUp.L);if(P.dance&&P.dance.clones)mv(P.dance.clones);
  });
 return {PR,P,start,update,ui,draw,AIM,ST,keys,SK,ULT,PASS,MAXSL,D,cam,__press,__release,__dash,press,release,dash,isPaused:()=>paused,setG(x){g=x},getHs:()=>hs,ext:{ammo(){return P.ammo},reload(){return P.reload},shots:()=>shots},hit:hitBoss,kill(){DEAD=true},
@@ -29851,11 +29870,11 @@ const ULI=.3,ULH=.65;
    knight:{pre:()=>P.leap&&P.leap.ph==='gather'?P.leap:null,on:()=>P.leap&&P.leap.ph!=='gather'},
    spirit:{pre:()=>P.cast&&!P.cast.sum?P.cast:null,on:()=>P.beam},
    ice:{pre:()=>P.cast,on:()=>zero&&zero.ph==='still'},
-   fire:{pre:()=>P.cast&&P.cast.k==='ult'?P.cast:null}}[__X.unit&&__X.unit.cls],up=update;
+   fire:{pre:()=>P.cast&&P.cast.k==='ult'?P.cast:null,aft:()=>sun}}[__X.unit&&__X.unit.cls],up=update;
  const pre=()=>{const p=U.pre&&U.pre();return p&&(P.ulb||0)<p.T+.05?p:null},arm=()=>{if(!P.down&&(pre()||U.on&&U.on())){P.ulv=ULH;P.inv=Math.max(P.inv,ULH);P.halo=true;return true}return false};
  if(U){const pr=__press,rl=__release;
  __press=function(k){pr(k);if(k==='ult')arm()};__release=function(k,c){rl(k,c);if(k==='ult')arm()};
- update=function(dt){const h=hs>0;arm();up(dt);if(paused||BE.frozen())return;if(P.down){P.ulv=0;return}
+ update=function(dt){const h=hs>0;arm();up(dt);if(U.aft)P.ula=U.aft()?1:0;if(paused||BE.frozen())return;if(P.down){P.ulv=0;return}
   if(U.pre&&U.pre()){if(!h)P.ulb=(P.ulb||0)+dt}else P.ulb=P.cd[4]>0?0:Math.max(0,(P.ulb||0)-dt*.2);
   if(arm()||!(P.ulv>0))return;
   if(P.ulv>ULI){if(P.inv<=ULH)P.inv=ULI;P.ulv=ULI}else if(!h)P.ulv=Math.max(0,P.ulv-dt);
@@ -30100,6 +30119,7 @@ WORLD.move((dx,dy,seen)=>{const mv=(o,no)=>WORLD.mv(o,dx,dy,seen,no);mv(P,['segs
  for(const f of [()=>shots,()=>ashots,()=>bshots,()=>parts,()=>nums,()=>ghosts,()=>rings,()=>zones,()=>falls,()=>slashes,()=>extras,()=>streaks,()=>flashes,()=>nades,()=>yanks,()=>cracks,()=>zero,()=>icis,()=>flowers,()=>flakes,()=>waves,()=>spikes,()=>cryos,()=>sun,()=>wilds,()=>wtiles,()=>meteors,()=>patches,()=>smH,()=>beams,()=>smites,()=>sancts,()=>breaths,()=>strikes,()=>sprojs,()=>zaps,()=>spirits]){let L=null;try{L=f()}catch(e){continue} if(L)mv(L)}
  try{for(const s of spirits){if(typeof s.hx==='number')s.hx-=dx;if(typeof s.hy==='number')s.hy-=dy}}catch(e){}
  for(const k of ['cast','leap','way','wayUp','ici','slam','ult','sanc','evade','mo','chop','sw3','bash','quake','charge','roll','dance','th','smash','cr','beam'])if(P[k]&&typeof P[k]==='object'){mv(P[k]);if(P[k].go)mv(P[k].go)}
+ if(P.cast&&P.cast.sum&&P.cast.sum.at)mv(P.cast.sum.at);
  if(P.wayUp&&P.wayUp.L)mv(P.wayUp.L);if(P.dance&&P.dance.clones)mv(P.dance.clones);
  });
 return {PR,P,start,update,ui,draw,AIM,ST,keys,SK,ULT,PASS,MAXSL,D,cam,__press,__release,__dash,press,release,dash,isPaused:()=>paused,setG(x){g=x},getHs:()=>hs,ext:{partyDef:tauntDef,guard:()=>P.block&&!P.down?{x:P.x,y:P.y,a:Math.atan2(P.by,P.bx),ha:NUM.block.ang*Math.PI/180,r:NUM.block.r,par:P.blkT<=PARRY}:null},hit:hitBoss,kill(){DEAD=true},
@@ -30748,11 +30768,11 @@ const ULI=.3,ULH=.65;
    knight:{pre:()=>P.leap&&P.leap.ph==='gather'?P.leap:null,on:()=>P.leap&&P.leap.ph!=='gather'},
    spirit:{pre:()=>P.cast&&!P.cast.sum?P.cast:null,on:()=>P.beam},
    ice:{pre:()=>P.cast,on:()=>zero&&zero.ph==='still'},
-   fire:{pre:()=>P.cast&&P.cast.k==='ult'?P.cast:null}}[__X.unit&&__X.unit.cls],up=update;
+   fire:{pre:()=>P.cast&&P.cast.k==='ult'?P.cast:null,aft:()=>sun}}[__X.unit&&__X.unit.cls],up=update;
  const pre=()=>{const p=U.pre&&U.pre();return p&&(P.ulb||0)<p.T+.05?p:null},arm=()=>{if(!P.down&&(pre()||U.on&&U.on())){P.ulv=ULH;P.inv=Math.max(P.inv,ULH);P.halo=true;return true}return false};
  if(U){const pr=__press,rl=__release;
  __press=function(k){pr(k);if(k==='ult')arm()};__release=function(k,c){rl(k,c);if(k==='ult')arm()};
- update=function(dt){const h=hs>0;arm();up(dt);if(paused||BE.frozen())return;if(P.down){P.ulv=0;return}
+ update=function(dt){const h=hs>0;arm();up(dt);if(U.aft)P.ula=U.aft()?1:0;if(paused||BE.frozen())return;if(P.down){P.ulv=0;return}
   if(U.pre&&U.pre()){if(!h)P.ulb=(P.ulb||0)+dt}else P.ulb=P.cd[4]>0?0:Math.max(0,(P.ulb||0)-dt*.2);
   if(arm()||!(P.ulv>0))return;
   if(P.ulv>ULI){if(P.inv<=ULH)P.inv=ULI;P.ulv=ULI}else if(!h)P.ulv=Math.max(0,P.ulv-dt);
@@ -31013,6 +31033,7 @@ WORLD.move((dx,dy,seen)=>{const mv=(o,no)=>WORLD.mv(o,dx,dy,seen,no);mv(P,['segs
  for(const f of [()=>shots,()=>ashots,()=>bshots,()=>parts,()=>nums,()=>ghosts,()=>rings,()=>zones,()=>falls,()=>slashes,()=>extras,()=>streaks,()=>flashes,()=>nades,()=>yanks,()=>cracks,()=>zero,()=>icis,()=>flowers,()=>flakes,()=>waves,()=>spikes,()=>cryos,()=>sun,()=>wilds,()=>wtiles,()=>meteors,()=>patches,()=>smH,()=>beams,()=>smites,()=>sancts,()=>breaths,()=>strikes,()=>sprojs,()=>zaps,()=>spirits]){let L=null;try{L=f()}catch(e){continue} if(L)mv(L)}
  try{for(const s of spirits){if(typeof s.hx==='number')s.hx-=dx;if(typeof s.hy==='number')s.hy-=dy}}catch(e){}
  for(const k of ['cast','leap','way','wayUp','ici','slam','ult','sanc','evade','mo','chop','sw3','bash','quake','charge','roll','dance','th','smash','cr','beam'])if(P[k]&&typeof P[k]==='object'){mv(P[k]);if(P[k].go)mv(P[k].go)}
+ if(P.cast&&P.cast.sum&&P.cast.sum.at)mv(P.cast.sum.at);
  if(P.wayUp&&P.wayUp.L)mv(P.wayUp.L);if(P.dance&&P.dance.clones)mv(P.dance.clones);
  });
 return {PR,P,start,update,ui,draw,AIM,ST,keys,SK,ULT,PASS,MAXSL,D,cam,__press,__release,__dash,press,release,dash,isPaused:()=>paused,setG(x){g=x},getHs:()=>hs,ext:{flowers:()=>flowers,cold(){return D.cold||0},frozen(){return D.frozen||0},partyDef(){return rimeR()}},hit:hitBoss,kill(){DEAD=true;zeroCancel()},
@@ -31586,11 +31607,11 @@ const ULI=.3,ULH=.65;
    knight:{pre:()=>P.leap&&P.leap.ph==='gather'?P.leap:null,on:()=>P.leap&&P.leap.ph!=='gather'},
    spirit:{pre:()=>P.cast&&!P.cast.sum?P.cast:null,on:()=>P.beam},
    ice:{pre:()=>P.cast,on:()=>zero&&zero.ph==='still'},
-   fire:{pre:()=>P.cast&&P.cast.k==='ult'?P.cast:null}}[__X.unit&&__X.unit.cls],up=update;
+   fire:{pre:()=>P.cast&&P.cast.k==='ult'?P.cast:null,aft:()=>sun}}[__X.unit&&__X.unit.cls],up=update;
  const pre=()=>{const p=U.pre&&U.pre();return p&&(P.ulb||0)<p.T+.05?p:null},arm=()=>{if(!P.down&&(pre()||U.on&&U.on())){P.ulv=ULH;P.inv=Math.max(P.inv,ULH);P.halo=true;return true}return false};
  if(U){const pr=__press,rl=__release;
  __press=function(k){pr(k);if(k==='ult')arm()};__release=function(k,c){rl(k,c);if(k==='ult')arm()};
- update=function(dt){const h=hs>0;arm();up(dt);if(paused||BE.frozen())return;if(P.down){P.ulv=0;return}
+ update=function(dt){const h=hs>0;arm();up(dt);if(U.aft)P.ula=U.aft()?1:0;if(paused||BE.frozen())return;if(P.down){P.ulv=0;return}
   if(U.pre&&U.pre()){if(!h)P.ulb=(P.ulb||0)+dt}else P.ulb=P.cd[4]>0?0:Math.max(0,(P.ulb||0)-dt*.2);
   if(arm()||!(P.ulv>0))return;
   if(P.ulv>ULI){if(P.inv<=ULH)P.inv=ULI;P.ulv=ULI}else if(!h)P.ulv=Math.max(0,P.ulv-dt);
@@ -31771,6 +31792,7 @@ WORLD.move((dx,dy,seen)=>{const mv=(o,no)=>WORLD.mv(o,dx,dy,seen,no);mv(P,['segs
  for(const f of [()=>shots,()=>ashots,()=>bshots,()=>parts,()=>nums,()=>ghosts,()=>rings,()=>zones,()=>falls,()=>slashes,()=>extras,()=>streaks,()=>flashes,()=>nades,()=>yanks,()=>cracks,()=>zero,()=>icis,()=>flowers,()=>flakes,()=>waves,()=>spikes,()=>cryos,()=>sun,()=>wilds,()=>wtiles,()=>meteors,()=>patches,()=>smH,()=>beams,()=>smites,()=>sancts,()=>breaths,()=>strikes,()=>sprojs,()=>zaps,()=>spirits]){let L=null;try{L=f()}catch(e){continue} if(L)mv(L)}
  try{for(const s of spirits){if(typeof s.hx==='number')s.hx-=dx;if(typeof s.hy==='number')s.hy-=dy}}catch(e){}
  for(const k of ['cast','leap','way','wayUp','ici','slam','ult','sanc','evade','mo','chop','sw3','bash','quake','charge','roll','dance','th','smash','cr','beam'])if(P[k]&&typeof P[k]==='object'){mv(P[k]);if(P[k].go)mv(P[k].go)}
+ if(P.cast&&P.cast.sum&&P.cast.sum.at)mv(P.cast.sum.at);
  if(P.wayUp&&P.wayUp.L)mv(P.wayUp.L);if(P.dance&&P.dance.clones)mv(P.dance.clones);
  });
 return {PR,P,start,update,ui,draw,AIM,ST,keys,SK,ULT,PASS,MAXSL,D,cam,__press,__release,__dash,press,release,dash,isPaused:()=>paused,setG(x){g=x},getHs:()=>hs,ext:{},hit:hitBoss,kill(){DEAD=true},
@@ -32382,11 +32404,11 @@ const ULI=.3,ULH=.65;
    knight:{pre:()=>P.leap&&P.leap.ph==='gather'?P.leap:null,on:()=>P.leap&&P.leap.ph!=='gather'},
    spirit:{pre:()=>P.cast&&!P.cast.sum?P.cast:null,on:()=>P.beam},
    ice:{pre:()=>P.cast,on:()=>zero&&zero.ph==='still'},
-   fire:{pre:()=>P.cast&&P.cast.k==='ult'?P.cast:null}}[__X.unit&&__X.unit.cls],up=update;
+   fire:{pre:()=>P.cast&&P.cast.k==='ult'?P.cast:null,aft:()=>sun}}[__X.unit&&__X.unit.cls],up=update;
  const pre=()=>{const p=U.pre&&U.pre();return p&&(P.ulb||0)<p.T+.05?p:null},arm=()=>{if(!P.down&&(pre()||U.on&&U.on())){P.ulv=ULH;P.inv=Math.max(P.inv,ULH);P.halo=true;return true}return false};
  if(U){const pr=__press,rl=__release;
  __press=function(k){pr(k);if(k==='ult')arm()};__release=function(k,c){rl(k,c);if(k==='ult')arm()};
- update=function(dt){const h=hs>0;arm();up(dt);if(paused||BE.frozen())return;if(P.down){P.ulv=0;return}
+ update=function(dt){const h=hs>0;arm();up(dt);if(U.aft)P.ula=U.aft()?1:0;if(paused||BE.frozen())return;if(P.down){P.ulv=0;return}
   if(U.pre&&U.pre()){if(!h)P.ulb=(P.ulb||0)+dt}else P.ulb=P.cd[4]>0?0:Math.max(0,(P.ulb||0)-dt*.2);
   if(arm()||!(P.ulv>0))return;
   if(P.ulv>ULI){if(P.inv<=ULH)P.inv=ULI;P.ulv=ULI}else if(!h)P.ulv=Math.max(0,P.ulv-dt);
@@ -32631,6 +32653,7 @@ WORLD.move((dx,dy,seen)=>{const mv=(o,no)=>WORLD.mv(o,dx,dy,seen,no);mv(P,['segs
  for(const f of [()=>shots,()=>ashots,()=>bshots,()=>parts,()=>nums,()=>ghosts,()=>rings,()=>zones,()=>falls,()=>slashes,()=>extras,()=>streaks,()=>flashes,()=>nades,()=>yanks,()=>cracks,()=>zero,()=>icis,()=>flowers,()=>flakes,()=>waves,()=>spikes,()=>cryos,()=>sun,()=>wilds,()=>wtiles,()=>meteors,()=>patches,()=>smH,()=>beams,()=>smites,()=>sancts,()=>breaths,()=>strikes,()=>sprojs,()=>zaps,()=>spirits]){let L=null;try{L=f()}catch(e){continue} if(L)mv(L)}
  try{for(const s of spirits){if(typeof s.hx==='number')s.hx-=dx;if(typeof s.hy==='number')s.hy-=dy}}catch(e){}
  for(const k of ['cast','leap','way','wayUp','ici','slam','ult','sanc','evade','mo','chop','sw3','bash','quake','charge','roll','dance','th','smash','cr','beam'])if(P[k]&&typeof P[k]==='object'){mv(P[k]);if(P[k].go)mv(P[k].go)}
+ if(P.cast&&P.cast.sum&&P.cast.sum.at)mv(P.cast.sum.at);
  if(P.wayUp&&P.wayUp.L)mv(P.wayUp.L);if(P.dance&&P.dance.clones)mv(P.dance.clones);
  });
 function __start(o){allies.length=0;if(BE.cfg.ally){const a=BE.ally,U=unitBase({});for(const k in U)if(!['x','y','hp','max','face','anim','flash','inv','down'].includes(k))a[k]=U[k];a.name=LX(13585,"동료");a.kind='archer';allies.push(a)}start(o)}
@@ -33258,11 +33281,11 @@ const ULI=.3,ULH=.65;
    knight:{pre:()=>P.leap&&P.leap.ph==='gather'?P.leap:null,on:()=>P.leap&&P.leap.ph!=='gather'},
    spirit:{pre:()=>P.cast&&!P.cast.sum?P.cast:null,on:()=>P.beam},
    ice:{pre:()=>P.cast,on:()=>zero&&zero.ph==='still'},
-   fire:{pre:()=>P.cast&&P.cast.k==='ult'?P.cast:null}}[__X.unit&&__X.unit.cls],up=update;
+   fire:{pre:()=>P.cast&&P.cast.k==='ult'?P.cast:null,aft:()=>sun}}[__X.unit&&__X.unit.cls],up=update;
  const pre=()=>{const p=U.pre&&U.pre();return p&&(P.ulb||0)<p.T+.05?p:null},arm=()=>{if(!P.down&&(pre()||U.on&&U.on())){P.ulv=ULH;P.inv=Math.max(P.inv,ULH);P.halo=true;return true}return false};
  if(U){const pr=__press,rl=__release;
  __press=function(k){pr(k);if(k==='ult')arm()};__release=function(k,c){rl(k,c);if(k==='ult')arm()};
- update=function(dt){const h=hs>0;arm();up(dt);if(paused||BE.frozen())return;if(P.down){P.ulv=0;return}
+ update=function(dt){const h=hs>0;arm();up(dt);if(U.aft)P.ula=U.aft()?1:0;if(paused||BE.frozen())return;if(P.down){P.ulv=0;return}
   if(U.pre&&U.pre()){if(!h)P.ulb=(P.ulb||0)+dt}else P.ulb=P.cd[4]>0?0:Math.max(0,(P.ulb||0)-dt*.2);
   if(arm()||!(P.ulv>0))return;
   if(P.ulv>ULI){if(P.inv<=ULH)P.inv=ULI;P.ulv=ULI}else if(!h)P.ulv=Math.max(0,P.ulv-dt);
@@ -33431,6 +33454,7 @@ WORLD.move((dx,dy,seen)=>{const mv=(o,no)=>WORLD.mv(o,dx,dy,seen,no);mv(P,['segs
  for(const f of [()=>shots,()=>ashots,()=>bshots,()=>parts,()=>nums,()=>ghosts,()=>rings,()=>zones,()=>falls,()=>slashes,()=>extras,()=>streaks,()=>flashes,()=>nades,()=>yanks,()=>cracks,()=>zero,()=>icis,()=>flowers,()=>flakes,()=>waves,()=>spikes,()=>cryos,()=>sun,()=>wilds,()=>wtiles,()=>meteors,()=>patches,()=>smH,()=>beams,()=>smites,()=>sancts,()=>breaths,()=>strikes,()=>sprojs,()=>zaps,()=>spirits]){let L=null;try{L=f()}catch(e){continue} if(L)mv(L)}
  try{for(const s of spirits){if(typeof s.hx==='number')s.hx-=dx;if(typeof s.hy==='number')s.hy-=dy}}catch(e){}
  for(const k of ['cast','leap','way','wayUp','ici','slam','ult','sanc','evade','mo','chop','sw3','bash','quake','charge','roll','dance','th','smash','cr','beam'])if(P[k]&&typeof P[k]==='object'){mv(P[k]);if(P[k].go)mv(P[k].go)}
+ if(P.cast&&P.cast.sum&&P.cast.sum.at)mv(P.cast.sum.at);
  if(P.wayUp&&P.wayUp.L)mv(P.wayUp.L);if(P.dance&&P.dance.clones)mv(P.dance.clones);
  });
 function __start(o){allies.length=0;if(BE.cfg.ally){const a=BE.ally,U=unitBase({});for(const k in U)if(!['x','y','hp','max','face','anim','flash','inv','down'].includes(k))a[k]=U[k];a.name=LX(13585,"동료");a.kind='archer';allies.push(a)}start(o)}
@@ -34173,7 +34197,7 @@ const SLOW=(()=>{const LS='upstreams-slow-v1',MAX=60;let L=null,dirty=false,n=0,
   if(sum>=1){if(bad>=3||n/sum<45||sw/sum>=12)note();zero()}}
  function save(){zero();if(!dirty)return;dirty=false;try{localStorage.setItem(LS,JSON.stringify(L))}catch(e){}}
  const os=()=>{const u=typeof navigator!=='undefined'&&navigator.userAgent||'';return /iPhone|iPad/.test(u)?'ios':/Android/.test(u)?'android':'etc'};
- const code=()=>'SLOW1.'+btoa(JSON.stringify({v:'1d1ed45760',o:os(),s:[innerWidth,innerHeight,devicePixelRatio||1],L:load()}));
+ const code=()=>'SLOW1.'+btoa(JSON.stringify({v:'171de5e6bb',o:os(),s:[innerWidth,innerHeight,devicePixelRatio||1],L:load()}));
  if(typeof document!=='undefined')document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
  return {see,save,code,get list(){return load()},clear(){L=[];dirty=true;save()}}})();
 function post(u,dt){const P=u.P;
